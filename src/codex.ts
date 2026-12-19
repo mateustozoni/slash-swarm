@@ -3,19 +3,22 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import type { Assignment, Outcome } from "./queue.js";
 import type { Worker } from "./runner.js";
+import type { SandboxOptions } from "./sandbox.js";
 
 interface CodexOptions {
   home: string;
   executable?: string;
   write?: boolean;
+  sandbox?: SandboxOptions["backend"];
 }
-function argumentsFor(run: Assignment, { home, write }: CodexOptions) {
+function argumentsFor(run: Assignment, { home, write, sandbox = "off" }: CodexOptions) {
   const serverArgs = [
     fileURLToPath(new URL("../dist/cli.js", import.meta.url)),
     "mcp",
     "--home",
     home,
   ];
+  serverArgs.push("--sandbox", sandbox);
   const mode = write && run.role !== "critic" ? "workspace-write" : "read-only";
   return [
     "exec",
@@ -35,6 +38,8 @@ function argumentsFor(run: Assignment, { home, write }: CodexOptions) {
     'mcp_servers.swarm.env_vars=["SWARM_KEY"]',
     "-c",
     "mcp_servers.swarm.required=true",
+    "-c",
+    "mcp_servers.swarm.tool_timeout_sec=240",
     // Only this private subprocess server. Codex exec cannot prompt for each board or chat write.
     "-c",
     'mcp_servers.swarm.default_tools_approval_mode="approve"',

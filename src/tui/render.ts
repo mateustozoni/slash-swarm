@@ -16,16 +16,27 @@ function assigned(f: Feed, m: Member) {
   const jobs = f.board.jobs.filter((j) => j.agent === m.id);
   const run = jobs.find((j) => j.startedAt !== undefined);
   const current = f.board.tasks.find((t) => t.assignee === m.id && t.status === "in_progress");
-  const label = run
-    ? `● #${run.task}`
-    : current
-      ? `● #${current.id}`
-      : !m.model
-        ? "setup"
-        : jobs.length
-          ? "queued"
-          : "idle";
-  const tone: Tone = run || current ? "info" : !m.model || jobs.length ? "warning" : "quiet";
+  const box = f.board.sandboxes.find((b) => b.agent === m.id);
+  const label = box
+    ? box.backend === "sbx"
+      ? "VM"
+      : "Docker"
+    : run
+      ? `● #${run.task}`
+      : current
+        ? `● #${current.id}`
+        : !m.model
+          ? "setup"
+          : jobs.length
+            ? "queued"
+            : "idle";
+  const tone: Tone = box
+    ? "violet"
+    : run || current
+      ? "info"
+      : !m.model || jobs.length
+        ? "warning"
+        : "quiet";
   return { label, tone, model: run?.model ?? m.model ?? "choose model", run };
 }
 function workerRows(f: Feed, m: Member, w: number, tall: boolean): Row[] {

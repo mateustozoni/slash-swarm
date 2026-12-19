@@ -22,6 +22,7 @@ import { serverFor } from "./mcp.js";
 import { builtins, discoverPersonas, discoverSkills } from "./personas.js";
 import { beginGoal, resumeGoal } from "./queue.js";
 import { drain, limits } from "./runner.js";
+import { runIsolated, type SandboxOptions, sandboxMode } from "./sandbox.js";
 import { blankState, Swarm } from "./swarm.js";
 import { Dashboard, readFeed, render } from "./tui/index.js";
 import type { Action, Feed } from "./tui/state.js";
@@ -39,6 +40,7 @@ const help = `/swarm  ·  local agent squads
   swarm board [--key-file PATH]   Observe the board as a member
   swarm key MEMBER --out PATH     Issue a private MCP key to a new file
   swarm mcp --key-file PATH       Serve MCP over stdio (or use SWARM_KEY)
+  swarm sandbox --sandbox sbx     Check a disposable microVM (or use container)
   swarm shell                     Print the /swarm function for bash and zsh
 
   --home DIR          Squad state directory (default per working directory)
@@ -50,6 +52,7 @@ const help = `/swarm  ·  local agent squads
   --parallel N        Max simultaneous workers (default 4)
   --limit N           Run budget per invocation (default 24)
   --timeout SECONDS   Timeout per worker (default 900)
+  --sandbox MODE      Enable sandbox_exec (sbx, container or off)
   --write             Allow workspace writes for non-critic workers
   --plain / --json    One-shot text or JSON instead of the TUI
 
@@ -79,6 +82,7 @@ function parse(args: string[]) {
       limit: { type: "string" },
       timeout: { type: "string" },
       write: { type: "boolean" },
+      sandbox: { type: "string" },
     },
   });
   const slash = positionals[0] === "slash";
@@ -94,29 +98,39 @@ function parse(args: string[]) {
     "mcp",
     "shell",
     "dashboard",
+    "sandbox",
   ];
   if (slash && positionals[0] && !known.includes(positionals[0])) positionals.unshift("run");
   const [action = "dashboard", ...rest] = positionals;
   if (!known.includes(action)) throw new Error("Unknown command. See swarm --help.");
   if (action === "run" && !rest.join(" ").trim()) throw new Error('Use swarm run "your goal"');
-  return { action, target: rest.join(" "), ...values };
+  return {
+    action,
+    target: rest.join(" "),
+    ...values,
+    sandbox: sandboxMode.parse(
+      values.sandbox ?? process.env.SWARM_SANDBOX ?? (action === "sandbox" ? "sbx" : "off"),
+    ),
+  };
 }
 type Options = ReturnType<typeof parse>;
 function shell() {
   const quote = (s: string) => `'${s.replaceAll("'", "'\\''")}'`;
   return `function /swarm() { ${quote(process.execPath)} ${quote(fileURLToPath(import.meta.url))} slash "$@"; }`;
 }
-async function serve(s: Swarm, key?: string) {
+async function serve(s: Swarm, key: string | undefined, backend: SandboxOptions["backend"]) {
   if (!key) throw new Error("Provide SWARM_KEY or --key-file");
-  const server = serverFor(s, s.login(key));
+  const server = serverFor(s, s.login(key), { backend });
   const transport = new StdioServerTransport();
   const ended = new Promise<void>((done) => {
     process.stdin.once("end", done);
     process.stdin.once("close", done);
+    process.once("SIGINT", done);
+    process.once("SIGTERM", done);
   });
   await server.connect(transport);
   await ended;
-  await server.close();
+  await server.shutdown();
 }
 function saveKey(s: Swarm, agent: string, out?: string) {
   if (!agent || !out) throw new Error("Use swarm key MEMBER --out FILE");
@@ -143,7 +157,7 @@ function preview(name: string, models: string[]): Feed {
 async function session(s: Swarm, home: string, v: Options) {
   const interactive = !!(process.stdin.isTTY && process.stdout.isTTY && !v.json && !v.plain);
   const key = v["key-file"] ? readFileSync(v["key-file"], "utf8").trim() : undefined;
-  if (v.action === "mcp") return serve(s, key ?? process.env.SWARM_KEY);
+  if (v.action === "mcp") return serve(s, key ?? process.env.SWARM_KEY, v.sandbox);
   if (v.action === "key") return saveKey(s, v.target, v.out);
   const demo = v.action === "demo";
   const ui = new Dashboard();
@@ -182,7 +196,7 @@ async function session(s: Swarm, home: string, v: Options) {
   const read = () => (ready ? readFeed(s, identity(), ui) : preview(name, models));
   const worker = demo
     ? demoWorker(home, 950 * (interactive ? 1 : 0))
-    : codexWorker({ home, write: v.write });
+    : codexWorker({ home, write: v.write, sandbox: v.sandbox });
   const config = limits.parse({
     parallel: v.parallel ? Number(v.parallel) : undefined,
     limit: v.limit ? Number(v.limit) : undefined,
@@ -275,6 +289,17 @@ export async function main(args: string[]) {
   }
   if (v.action === "shell") {
     console.log(shell());
+    return;
+  }
+  if (v.action === "sandbox") {
+    if (v.sandbox === "off") throw new Error("Sandbox disabled. Select sbx or container.");
+    const result = await runIsolated({
+      backend: v.sandbox,
+      script:
+        'test -z "$SWARM_KEY" && test ! -e /var/run/docker.sock && echo "isolated guest ready" && uname -sm',
+    });
+    if (result.exitCode !== 0) throw new Error(clean(result.stderr) || "Sandbox check failed");
+    console.log(v.json ? JSON.stringify(result) : clean(result.stdout));
     return;
   }
   const demo = v.action === "demo";
