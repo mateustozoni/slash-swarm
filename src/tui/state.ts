@@ -20,13 +20,19 @@ function items(f: Feed, p: Panel) {
   return ([f.board.members, work(f.board), f.messages, f.events] as const)[p];
 }
 export function selected(f: Feed, ui: Dashboard, p: Panel) {
-  const count = items(f, p).length;
+  const records = items(f, p);
+  if (ui.panel === p && ui.view === "detail" && ui.pinned !== undefined) {
+    return records.findIndex((item) => item.id === ui.pinned);
+  }
+  const count = records.length;
   const index = Math.min(ui.positions[p], Math.max(0, count - 1));
   return p >= 2 ? count - 1 - index : index;
 }
 
 export class Dashboard {
   panel: Panel = 0;
+  pinned?: number | string;
+  write = false;
   positions: [number, number, number, number] = [0, 0, 0, 0];
   channel = 0;
   view: "grid" | "detail" | "goal" | "help" = "grid";
@@ -99,6 +105,7 @@ export class Dashboard {
       if (["q", "escape", "return", "?"].includes(key)) {
         this.view = "grid";
         this.offset = 0;
+        this.pinned = undefined;
       } else this.offset = Math.max(0, this.offset + step);
       return;
     }
@@ -121,7 +128,10 @@ export class Dashboard {
     if (key === "end" || key === "home") {
       this.positions[p] = (key === "end") === p >= 2 ? 0 : Math.max(0, items(f, p).length - 1);
     }
-    if (key === "return" && items(f, p).length) this.view = "detail";
+    if (key === "return" && items(f, p).length) {
+      this.pinned = items(f, p)[selected(f, this, p)]?.id;
+      this.view = "detail";
+    }
     if (key === "g" && f.board.goal) this.view = "goal";
     if (key === "?") this.view = "help";
     if (key === "c") {

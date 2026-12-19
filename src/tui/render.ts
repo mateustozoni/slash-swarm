@@ -1,4 +1,5 @@
 import width from "string-width";
+import { canStart } from "../domain.js";
 import type { Activity, Member, Message, Status, Task } from "../types.js";
 import { type Dashboard, type Feed, type Panel, selected, work } from "./state.js";
 import { crop, duration, meter, padCell, paint, type Row, type Tone, time, wrap } from "./text.js";
@@ -50,8 +51,14 @@ function workerRows(f: Feed, m: Member, w: number, tall: boolean): Row[] {
     ],
   ];
 }
-function taskRows(t: Task, w: number, tall: boolean): Row[] {
-  const [status, tone] = states[t.status],
+function displayState(f: Feed, t: Task): [string, Tone] {
+  if (t.status === "todo" && !canStart(f.board, t)) return ["◌ Waiting", "warning"];
+  if (t.status === "todo" && t.assignee && !f.board.members.find((m) => m.id === t.assignee)?.model)
+    return ["◌ No model", "warning"];
+  return states[t.status];
+}
+function taskRows(f: Feed, t: Task, w: number, tall: boolean): Row[] {
+  const [status, tone] = displayState(f, t),
     who = t.assignee ?? "open";
   const value = `${t.progress}%`.padStart(4);
   if (tall)
@@ -138,7 +145,7 @@ function panelData(f: Feed, ui: Dashboard, p: Panel, w: number, h: number) {
       p === 0
         ? workerRows(f, b.members[i]!, w - 3, tall)
         : p === 1
-          ? taskRows(tasks[i]!, w - 3, tall)
+          ? taskRows(f, tasks[i]!, w - 3, tall)
           : p === 2
             ? messageRows(f.messages[i]!, w - 3, tall)
             : eventRows(f.events[i]!, w - 3, tall);
@@ -217,6 +224,8 @@ function details(f: Feed, ui: Dashboard, w: number, h: number, color: boolean) {
     body("Esc    Close details or cancel input");
     body("q      Exit. While running, press twice to cancel and exit.");
     body("Ctrl+C Stop foreground workers and exit.");
+  } else if (ui.view === "detail" && index < 0) {
+    body("This entry has left the live view. Press Esc to return.", "quiet");
   } else if (ui.view === "goal" || ui.panel === 1) {
     const t =
       ui.view === "goal" ? f.board.tasks.find((t) => t.id === f.board.goal) : work(f.board)[index];
@@ -224,8 +233,8 @@ function details(f: Feed, ui: Dashboard, w: number, h: number, color: boolean) {
       title = `#${t.id}  ${t.title}`;
       const u = t.usage;
       body(
-        `${states[t.status][0]}  ·  ${t.progress}%  ·  ${t.assignee ?? "open"}  ·  revision ${t.revision}`,
-        states[t.status][1],
+        `${displayState(f, t)[0]}  ·  ${t.progress}%  ·  ${t.assignee ?? "open"}  ·  revision ${t.revision}`,
+        displayState(f, t)[1],
       );
       body(t.description || t.title);
       if (t.result) {
@@ -255,7 +264,12 @@ function details(f: Feed, ui: Dashboard, w: number, h: number, color: boolean) {
       for (const item of f.logs) {
         body(`${time(item.at)}  ${item.agent} · ${item.model ?? "—"} · ${item.source}`, "info");
         if (item.note) body(item.note);
-        if (item.details) body(JSON.stringify(item.details), "quiet");
+        if (item.source === "runner" && item.details) {
+          body(
+            `${item.details.kind} · ${item.details.outcome} · ${duration(item.durationMs ?? 0)} · ${item.inputTokens ?? "—"} in / ${item.outputTokens ?? "—"} out`,
+            "quiet",
+          );
+        } else if (item.details) body(JSON.stringify(item.details), "quiet");
       }
     }
   } else if (ui.panel === 0) {
@@ -335,7 +349,16 @@ function header(f: Feed, ui: Dashboard, w: number, color: boolean) {
     w >= 70
       ? `${known ? tokens.toLocaleString("en-US") : "—"} tokens  ·  ${b.jobs.length - active} queued  `
       : "";
-  const badge = ui.demo ? " DEMO " : "";
+  const badge =
+    w < 78
+      ? ""
+      : ui.demo
+        ? "Offline · "
+        : ui.observer
+          ? "Observer · "
+          : ui.write
+            ? "Write · "
+            : "Read-only · ";
   const titleWidth = w - 12 - width(metric + status + badge);
   const bar = Math.max(4, Math.min(30, w - 35));
   const goal = root?.description ?? (ui.observer ? "Live squad board" : "Press n to enter a goal");
@@ -343,7 +366,7 @@ function header(f: Feed, ui: Dashboard, w: number, color: boolean) {
     paint(
       [
         [" /swarm  ", "highlight"],
-        [badge, "warning"],
+        [badge, ui.write && !ui.demo ? "warning" : "quiet"],
         [padCell(b.name, titleWidth), "label"],
         [metric, "quiet"],
         [status, root?.status === "blocked" ? "error" : "highlight"],

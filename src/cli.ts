@@ -148,6 +148,7 @@ async function session(s: Swarm, home: string, v: Options) {
   const demo = v.action === "demo";
   const ui = new Dashboard();
   ui.demo = demo;
+  ui.write = !!v.write;
   ui.observer = v.action === "board" || key !== undefined;
   const models = v.models?.split(",").map((m) => m.trim()) ?? [];
   const name = v.name ?? basename(process.cwd());

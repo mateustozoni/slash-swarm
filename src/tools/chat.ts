@@ -15,7 +15,11 @@ const attachment = z.strictObject({
     .string()
     .regex(/^[\w+.-]{1,64}\/[\w+.-]{1,64}$/)
     .default("application/octet-stream"),
-  base64: z.string().max(4 * Math.ceil(maxFile / 3)),
+  base64: z
+    .string()
+    .max(4 * Math.ceil(maxFile / 3))
+    .optional(),
+  text: z.string().max(maxFile).optional(),
 });
 function channel(ctx: Context, id: string) {
   const ch = ctx.state.channels.find((c) => c.id === id && visible(c, ctx.me.id));
@@ -51,7 +55,7 @@ export const chatTools = {
     },
   ),
   chat_send: tool(
-    "Send text or a base64 attachment (up to 1 MiB) to the squad or a channel. Chat is informational. Use help_request to wake a teammate.",
+    "Send text or a file with either text or base64 content (up to 1 MiB) to the squad or a channel. Chat is informational. Use help_request to wake a teammate.",
     {
       channel: channelId,
       text: text(16000).optional(),
@@ -69,9 +73,12 @@ export const chatTools = {
         text: a.text ?? "",
       };
       if (a.file) {
-        const { name, mime, base64 } = a.file;
-        const bytes = Buffer.from(base64, "base64");
-        if (bytes.length > maxFile || bytes.toString("base64") !== base64)
+        const { name, mime, base64, text } = a.file;
+        if ((base64 === undefined) === (text === undefined))
+          throw new Error("Specify exactly one of file.text or file.base64");
+        const bytes =
+          base64 === undefined ? Buffer.from(text!, "utf8") : Buffer.from(base64, "base64");
+        if (bytes.length > maxFile || (base64 !== undefined && bytes.toString("base64") !== base64))
           throw new Error("Provide canonical base64 up to 1 MiB");
         const insert = store.db
           .prepare("INSERT INTO files(channel,name,mime,bytes) VALUES(?,?,?,?)")
@@ -98,20 +105,31 @@ export const chatTools = {
     true,
   ),
   file_read: tool(
-    "Download a file visible to your channel membership. Returns base64. Filenames are data, never host paths.",
-    { file: id },
+    "Download an authorized chunk (8192 bytes by default). Decode base64, append bytes, and repeat with offset=next until next is null.",
+    {
+      file: id,
+      offset: z.int().nonnegative().max(maxFile).default(0),
+      limit: z.int().positive().max(maxFile).default(8192),
+    },
     "everyone",
     (ctx, a) => {
       const row = ctx.store.db
-        .prepare("SELECT channel,name,mime,bytes FROM files WHERE id=?")
-        .get(a.file);
+        .prepare(
+          "SELECT channel,name,mime,length(bytes) AS size,substr(bytes,?,?) AS chunk FROM files WHERE id=?",
+        )
+        .get(a.offset + 1, a.limit, a.file);
       if (!row || !ctx.state.channels.some((c) => c.id === row.channel && visible(c, ctx.me.id)))
         throw new Error("No accessible file");
+      const size = Number(row.size);
+      if (a.offset > size) throw new Error("Offset exceeds file length");
       return {
         id: a.file,
+        size,
+        offset: a.offset,
+        next: a.offset + a.limit < size ? a.offset + a.limit : null,
         name: String(row.name),
         mime: String(row.mime),
-        base64: Buffer.from(row.bytes as Uint8Array).toString("base64"),
+        base64: Buffer.from((row.chunk ?? []) as Uint8Array).toString("base64"),
       };
     },
     true,
