@@ -65,7 +65,7 @@ export const requestTools = {
       if (!s.criticModel) throw new Error("Ask the coordinator to choose a critic model first");
       if (
         !canStart(s, t) ||
-        s.reviews.some((r) => r.task === t.id && !r.verdict) ||
+        s.reviews.some((r) => r.task === t.id && !r.verdict && !r.error) ||
         s.help.some((h) => h.task === t.id && !h.answer)
       )
         throw new Error("Resolve dependencies or outstanding requests first");

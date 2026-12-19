@@ -140,7 +140,7 @@ export const taskTools = {
         throw new Error("Finish dependencies first");
       if (
         status === "done" &&
-        (s.reviews.some((r) => r.task === t.id && !r.verdict) ||
+        (s.reviews.some((r) => r.task === t.id && !r.verdict && !r.error) ||
           s.help.some((h) => h.task === t.id && !h.answer))
       )
         throw new Error("Resolve the outstanding request first");

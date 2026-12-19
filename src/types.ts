@@ -109,6 +109,7 @@ export interface Review {
   verdict?: "pass" | "fail";
   evidence?: string;
   stale?: boolean;
+  error?: string;
 }
 export type JobKind = "task" | "help" | "review" | "plan" | "synthesis";
 export interface Job {
