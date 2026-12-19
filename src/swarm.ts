@@ -53,6 +53,7 @@ export function blankState(name: string, model: string | null, models: string[])
     reviews: [],
     help: [],
     jobs: [],
+    sandboxes: [],
     nextJob: 1,
   };
 }

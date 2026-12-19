@@ -54,7 +54,7 @@ export interface Log {
   agent: string;
   model: string | null;
   at: number;
-  source: "manual" | "runner";
+  source: "manual" | "runner" | "sandbox";
   note?: string;
   details?: Record<string, unknown>;
   durationMs?: number;
@@ -136,6 +136,13 @@ export interface State {
   help: Help[];
   reviews: Review[];
   jobs: Job[];
+  sandboxes: {
+    name: string;
+    agent: string;
+    task: number;
+    backend: "sbx" | "container";
+    startedAt: number;
+  }[];
   nextJob: number;
   goal?: number;
 }

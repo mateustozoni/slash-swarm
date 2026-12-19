@@ -60,6 +60,7 @@ export class Store {
       if (!row) throw new Error("No squad here. Run swarm init first.");
       if (row.version !== 1) throw new Error("Unsupported board version");
       const state: State = JSON.parse(String(row.body));
+      state.sandboxes ??= [];
       const result = work(state, this.clock());
       if (write) this.db.prepare("UPDATE board SET body=? WHERE id=1").run(JSON.stringify(state));
       return result;
@@ -132,6 +133,7 @@ export class Store {
     this.db
       .prepare("INSERT INTO logs(task,agent,source,key,body) VALUES(?,?,?,?,?)")
       .run(t.id, log.agent, log.source, log.key, JSON.stringify(log));
+    if (log.source === "sandbox") return true; // Already included in worker runtime.
     for (const field of ["durationMs", "inputTokens", "outputTokens", "costUsd"] as const) {
       const value = log[field];
       if (value !== undefined) t.usage[field] = (t.usage[field] ?? 0) + value;
