@@ -30,6 +30,9 @@ function argumentsFor(run: Assignment, { home, write }: CodexOptions) {
     'mcp_servers.swarm.env_vars=["SWARM_KEY"]',
     "-c",
     "mcp_servers.swarm.required=true",
+    // Only this private subprocess server. Codex exec cannot prompt for each board or chat write.
+    "-c",
+    'mcp_servers.swarm.default_tools_approval_mode="approve"',
     "-",
   ];
 }
