@@ -11,7 +11,7 @@ const uri = "swarm://board";
 async function call(client: Client, name: string, args: Record<string, unknown> = {}) {
   const r = await client.callTool({ name, arguments: args });
   if (r.isError) throw new Error(JSON.stringify(r.content));
-  return r.structuredContent;
+  return r.structuredContent as Record<string, unknown>;
 }
 
 it("advertises role-appropriate schemas and streams the live resource across sessions", async () => {
@@ -61,6 +61,7 @@ it("advertises role-appropriate schemas and streams the live resource across ses
 it("races independent stdio processes for one task, transfers files and resumes after reconnect", async () => {
   const { s, staff, dir } = fixture();
   staff();
+  const start = s.snapshot(lead).cursor;
   const clients: Client[] = [];
   async function connect(id: string) {
     const client = new Client({ name: id, version: "1" });
@@ -92,7 +93,7 @@ it("races independent stdio processes for one task, transfers files and resumes 
     await b.close();
     const second = await connect(tester.id);
     expect((await call(second, "file_read", { file: 1 }))?.base64).toBe("T0s=");
-    const view = await call(second, "events_wait", { after: 0, waitMs: 0 });
+    const view = await call(second, "events_wait", { after: start, waitMs: 0 });
     expect(view?.events).toMatchObject([
       { type: "task.created" },
       { type: "task.claimed" },
