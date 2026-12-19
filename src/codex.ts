@@ -10,7 +10,12 @@ interface CodexOptions {
   write?: boolean;
 }
 function argumentsFor(run: Assignment, { home, write }: CodexOptions) {
-  const serverArgs = [fileURLToPath(new URL("./cli.js", import.meta.url)), "mcp", "--home", home];
+  const serverArgs = [
+    fileURLToPath(new URL("../dist/cli.js", import.meta.url)),
+    "mcp",
+    "--home",
+    home,
+  ];
   const mode = write && run.role !== "critic" ? "workspace-write" : "read-only";
   return [
     "exec",

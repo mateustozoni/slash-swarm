@@ -19,9 +19,9 @@ import { codexWorker } from "./codex.js";
 import { demoGoal, demoSquad, demoWorker } from "./demo.js";
 import { coordinator } from "./domain.js";
 import { serverFor } from "./mcp.js";
-import { builtins, discoverPersonas } from "./personas.js";
+import { builtins, discoverPersonas, discoverSkills } from "./personas.js";
 import { beginGoal, resumeGoal } from "./queue.js";
-import { drain } from "./runner.js";
+import { drain, limits } from "./runner.js";
 import { blankState, Swarm } from "./swarm.js";
 import { Dashboard, readFeed, render } from "./tui/index.js";
 import type { Action, Feed } from "./tui/state.js";
@@ -45,6 +45,7 @@ const help = `/swarm  ·  local agent squads
   --name NAME         Squad name at initialization
   --model ID          Bootstrap coordinator model (or SWARM_MODEL)
   --models A,B,C      Optional allowed models, including the coordinator
+  --ecc DIR           Local ECC root with agents/ and skills/ (or SWARM_ECC_ROOT)
   --agents DIR        Additional trusted Markdown personas, repeatable at init
   --parallel N        Max simultaneous workers (default 4)
   --limit N           Run budget per invocation (default 24)
@@ -68,6 +69,7 @@ function parse(args: string[]) {
       model: { type: "string" },
       models: { type: "string" },
       agents: { type: "string", multiple: true },
+      ecc: { type: "string" },
       out: { type: "string" },
       "key-file": { type: "string" },
       json: { type: "boolean" },
@@ -151,9 +153,15 @@ async function session(s: Swarm, home: string, v: Options) {
   const name = v.name ?? basename(process.cwd());
   let ready = !!s.db.prepare("SELECT 1 FROM board").get();
   function init(model: string) {
+    const ecc = demo ? undefined : (v.ecc ?? process.env.SWARM_ECC_ROOT);
     s.init(
       demo ? demoSquad : { name, model, models },
-      discoverPersonas([fileURLToPath(builtins), ...(v.agents ?? [])]),
+      discoverPersonas([
+        fileURLToPath(builtins),
+        ...(v.agents ?? []),
+        ...(ecc ? [join(ecc, "agents")] : []),
+      ]),
+      ecc ? discoverSkills(join(ecc, "skills")) : [],
     );
     ready = true;
   }
@@ -174,11 +182,11 @@ async function session(s: Swarm, home: string, v: Options) {
   const worker = demo
     ? demoWorker(home, 950 * (interactive ? 1 : 0))
     : codexWorker({ home, write: v.write });
-  const config = {
+  const config = limits.parse({
     parallel: v.parallel ? Number(v.parallel) : undefined,
     limit: v.limit ? Number(v.limit) : undefined,
     timeoutMs: v.timeout ? Number(v.timeout) * 1000 : undefined,
-  };
+  });
   const initial: Action | undefined =
     demo || v.action === "run"
       ? { kind: "goal", value: demo ? demoGoal : v.target }

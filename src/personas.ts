@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { lstatSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { Persona } from "./types.js";
 
@@ -72,4 +72,18 @@ export function discoverPersonas(roots: string[]): Persona[] {
     }
   }
   return [...result.values()];
+}
+
+// Import immutable skill text, never executable helpers or paths supplied by agents.
+export function discoverSkills(root: string): Persona[] {
+  const skills: Persona[] = [];
+  for (const dir of readdirSync(root, { withFileTypes: true })) {
+    if (!dir.isDirectory() || dir.name.startsWith(".")) continue;
+    const path = join(root, dir.name, "SKILL.md");
+    const info = lstatSync(path, { throwIfNoEntry: false });
+    if (!info?.isFile() || info.size > 256 * 1024) continue;
+    const skill = parse(dir.name, "ecc", readFileSync(path, "utf8").replaceAll("\r\n", "\n"));
+    if (skill.prompt) skills.push(skill);
+  }
+  return skills;
 }

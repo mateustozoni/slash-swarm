@@ -4,7 +4,7 @@ import { type Assignment, claim, finish, type Outcome, renew } from "./queue.js"
 import type { Swarm } from "./swarm.js";
 
 export type Worker = (run: Assignment, signal: AbortSignal) => Promise<Outcome>;
-const limits = z.strictObject({
+export const limits = z.strictObject({
   parallel: z.int().min(1).max(32).default(4),
   limit: z.int().min(1).max(500).default(24),
   timeoutMs: z.int().min(1).max(86400000).default(900000),

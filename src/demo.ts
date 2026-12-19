@@ -18,7 +18,7 @@ export function demoWorker(home: string, pace: number): Worker {
     const client = new Client({ name: "demo-worker", version: "1" });
     const transport = new StdioClientTransport({
       command: process.execPath,
-      args: [fileURLToPath(new URL("./cli.js", import.meta.url)), "mcp", "--home", home],
+      args: [fileURLToPath(new URL("../dist/cli.js", import.meta.url)), "mcp", "--home", home],
       env: { SWARM_KEY: key },
       stderr: "pipe",
     });

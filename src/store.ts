@@ -26,6 +26,7 @@ export class Store {
    CREATE TABLE IF NOT EXISTS logs (id INTEGER PRIMARY KEY, task INTEGER, agent TEXT, source TEXT, key TEXT, body TEXT,
      UNIQUE(task,agent,source,key));
    CREATE TABLE IF NOT EXISTS credentials (hash TEXT PRIMARY KEY, agent TEXT, run INTEGER);
+   CREATE TABLE IF NOT EXISTS skills (id TEXT PRIMARY KEY, summary TEXT, body TEXT);
    CREATE TABLE IF NOT EXISTS personas (id TEXT PRIMARY KEY, body TEXT);`);
   }
   close() {
@@ -42,13 +43,15 @@ export class Store {
       throw error;
     }
   }
-  initState(state: State, personas: Persona[]) {
+  initState(state: State, personas: Persona[], skills: Persona[]) {
     this.atomic(true, () => {
       if (this.db.prepare("SELECT 1 FROM board").get())
         throw new Error("Squad already initialized");
       this.db.prepare("INSERT INTO board VALUES (1,1,?)").run(JSON.stringify(state));
       const insert = this.db.prepare("INSERT INTO personas VALUES (?,?)");
       for (const persona of personas) insert.run(persona.id, JSON.stringify(persona));
+      const add = this.db.prepare("INSERT INTO skills VALUES (?,?,?)");
+      for (const skill of skills) add.run(skill.id, skill.summary, skill.prompt);
     });
   }
   transaction<T>(write: boolean, work: (state: State, now: number) => T): T {

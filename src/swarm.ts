@@ -4,6 +4,7 @@ import { Store, visible } from "./store.js";
 import { chatTools } from "./tools/chat.js";
 import { requestTools } from "./tools/requests.js";
 import { allowed, model, text, tool } from "./tools/schema.js";
+import { skillTools } from "./tools/skills.js";
 import { taskTools } from "./tools/tasks.js";
 import { checkModel, teamTools } from "./tools/team.js";
 import { type Actor, type Persona, requiredRoles, type Snapshot, type State } from "./types.js";
@@ -28,6 +29,7 @@ export const commands = {
     true,
   ),
   ...teamTools,
+  ...skillTools,
   ...taskTools,
   ...chatTools,
   ...requestTools,
@@ -55,10 +57,10 @@ export function blankState(name: string, model: string | null, models: string[])
   };
 }
 export class Swarm extends Store {
-  init(options: z.input<typeof init>, personas: Persona[] = []) {
+  init(options: z.input<typeof init>, personas: Persona[] = [], skills: Persona[] = []) {
     const { name, model, models } = init.parse(options);
     checkModel({ models }, model);
-    this.initState(blankState(name, model, models), personas);
+    this.initState(blankState(name, model, models), personas, skills);
   }
   issueKey(id: string) {
     return this.transaction(true, (s) => {
