@@ -81,8 +81,11 @@ it("wakes only the owner whose own help requests paused the task", () => {
     question: "Do I need to act?",
   });
   s.call(lead, "help_answer", { request: unrelated.id, answer: "No" });
-  expect(s.snapshot(tester)).toMatchObject({ jobs: [], tasks: [{ status: "blocked" }] });
-  s.call(tester, "task_update", { task: 1, revision: 3, status: "in_progress" });
+  expect(s.snapshot(tester)).toMatchObject({
+    jobs: [],
+    tasks: [{ status: "blocked", revision: 2 }],
+  });
+  s.call(tester, "task_update", { task: 1, revision: 2, status: "in_progress" });
   for (const to of [lead.id, designer.id])
     s.call(tester, "help_request", { task: 1, to, question: "Which variant?" });
   s.call(lead, "help_answer", { request: 2, answer: "B" });

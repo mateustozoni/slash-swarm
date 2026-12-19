@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type Context, member, retire, transition } from "../domain.js";
+import { type Context, member, retire, schedule, transition } from "../domain.js";
 import { type Member, type Persona, requiredRoles, type State } from "../types.js";
 import { handle, model, text, tool } from "./schema.js";
 
@@ -107,7 +107,15 @@ export const teamTools = {
       for (const t of s.tasks)
         if (t.assignee === old.id && t.status !== "done") {
           t.assignee = m.id;
-          transition(t, t.status === "in_progress" ? "todo" : t.status, now);
+          const claimed = t.status === "in_progress";
+          transition(t, claimed ? "todo" : t.status, now);
+          if (claimed && !t.isGoal)
+            schedule(
+              s,
+              t,
+              now,
+              `Continue ${old.id}'s assignment. Read task_detail and preserve existing work.`,
+            );
         }
       for (const j of s.jobs) if (j.agent === old.id) j.agent = m.id;
       for (const h of s.help) if (!h.answer && h.to === old.id) h.to = m.id;

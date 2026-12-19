@@ -9,6 +9,7 @@ import {
   task,
   transition,
   validateDeps,
+  workTask,
 } from "../domain.js";
 import { type Log, statuses, type Task } from "../types.js";
 import { handle, id, metadata, ref, text, tool } from "./schema.js";
@@ -71,7 +72,7 @@ export const taskTools = {
     ref,
     "worker",
     ({ state: s, me, now, emit }, a) => {
-      const t = task(s, a.task);
+      const t = workTask(s, a.task);
       if (t.revision !== a.revision) throw new Error("Stale revision");
       if (t.status !== "todo" || (t.assignee && t.assignee !== me.id))
         throw new Error("Task is not available");
@@ -141,7 +142,7 @@ export const taskTools = {
       if (
         status === "done" &&
         (s.reviews.some((r) => r.task === t.id && !r.verdict && !r.error) ||
-          s.help.some((h) => h.task === t.id && !h.answer))
+          s.help.some((h) => h.task === t.id && h.pausesTask && !h.answer))
       )
         throw new Error("Resolve the outstanding request first");
       if (status === "in_progress" && !t.assignee) t.assignee = ctx.me.id;

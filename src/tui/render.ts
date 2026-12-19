@@ -384,6 +384,7 @@ function footer(f: Feed, ui: Dashboard, w: number, color: boolean) {
     row = [
       [" Press q again to stop foreground workers and exit. Any other key returns.", "warning"],
     ];
+  else if (ui.draftChanged(f)) row = [[" Draft cancelled. Sender or channel changed.", "warning"]];
   else if (ui.input) {
     const prompt =
       ui.input === "goal"

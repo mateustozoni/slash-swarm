@@ -12,7 +12,7 @@ export interface Feed {
 export type Action =
   | { kind: "quit" | "resume" }
   | { kind: "goal" | "model"; value: string }
-  | { kind: "message"; channel: string; value: string };
+  | { kind: "message"; channel: string; value: string; author: string };
 export function work(board: Snapshot) {
   return board.tasks.filter((t) => t.id !== board.goal && (!board.goal || t.goal === board.goal));
 }
@@ -32,6 +32,13 @@ export class Dashboard {
   view: "grid" | "detail" | "goal" | "help" = "grid";
   input?: "message" | "goal" | "model";
   draft = "";
+  private destination?: { author: string; channel: string };
+  draftChanged(f: Feed) {
+    return (
+      this.input === "message" &&
+      (this.destination?.author !== f.board.self || this.destination?.channel !== f.channel.id)
+    );
+  }
   offset = 0;
   note = "";
   running = false;
@@ -41,6 +48,12 @@ export class Dashboard {
   key(key: string, f: Feed): Action | undefined {
     if (key === "interrupt") return { kind: "quit" };
     this.note = "";
+    if (this.draftChanged(f)) {
+      this.input = undefined;
+      this.draft = "";
+      this.note = "Draft cancelled. Sender or channel changed.";
+      return;
+    }
     if (this.input) {
       if (key === "escape") {
         this.input = undefined;
@@ -52,7 +65,7 @@ export class Dashboard {
         if (!value) return;
         this.input = undefined;
         this.draft = "";
-        return kind === "message" ? { kind, channel: f.channel.id, value } : { kind, value };
+        return kind === "message" ? { kind, ...this.destination!, value } : { kind, value };
       } else if (
         ![
           "up",
@@ -116,7 +129,10 @@ export class Dashboard {
       this.positions[2] = 0;
       this.channel = (this.channel + 1) % f.board.channels.length;
     }
-    if (key === "m") this.input = "message";
+    if (key === "m") {
+      this.input = "message";
+      this.destination = { author: f.board.self, channel: f.channel.id };
+    }
     if (!this.observer && !this.demo && !this.running) {
       if (key === "n") this.input = "goal";
       if (key === "M") this.input = "model";

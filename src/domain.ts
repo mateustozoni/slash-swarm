@@ -14,8 +14,18 @@ export function task(state: State, id: number): Task {
   if (!t) throw new Error("Task not found");
   return t;
 }
+export function workTask(state: State, id: number) {
+  const t = task(state, id);
+  if (t.isGoal || id === state.goal)
+    throw new Error("Only the scheduler can change a goal. Use a child task instead.");
+  return t;
+}
 export function canStart(state: State, t: Task) {
-  return t.dependsOn.every((id) => task(state, id).status === "done");
+  return t.dependsOn.every(
+    (id) =>
+      task(state, id).status === "done" &&
+      !state.jobs.some((j) => j.task === id && j.startedAt !== undefined && j.kind !== "help"),
+  );
 }
 export function validateDeps(s: State, t: Task) {
   const pending = [...t.dependsOn],
@@ -25,7 +35,7 @@ export function validateDeps(s: State, t: Task) {
     if (id === t.id) throw new Error("Dependency cycle");
     if (seen.has(id)) continue;
     seen.add(id);
-    pending.push(...task(s, id).dependsOn);
+    pending.push(...workTask(s, id).dependsOn);
   }
 }
 export function authorize(state: State, actor: Actor, now: number) {
@@ -79,7 +89,7 @@ export function context(store: Store, state: State, actor: Actor, now: number) {
       store.append({ at: now, actor: me.id, type, detail, task, channel });
     },
     edit(id: number, revision: number) {
-      const t = task(state, id);
+      const t = workTask(state, id);
       if (t.revision !== revision) throw new Error("Stale revision. Read the board and retry.");
       if (me.role !== "coordinator" && (t.assignee ?? t.createdBy) !== me.id)
         throw new Error("Only the owner or coordinator can edit this task");

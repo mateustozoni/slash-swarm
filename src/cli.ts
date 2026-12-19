@@ -216,7 +216,9 @@ async function session(s: Swarm, home: string, v: Options) {
       return;
     }
     if (action.kind === "message") {
-      s.call(identity(), "chat_send", { text: action.value, channel: action.channel });
+      const sender = identity();
+      if (sender.id !== action.author) throw new Error("Sender changed. Message cancelled.");
+      s.call(sender, "chat_send", { text: action.value, channel: action.channel });
       ui.panel = 2;
       ui.positions[2] = 0;
       return;

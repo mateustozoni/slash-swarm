@@ -9,6 +9,7 @@ import {
   schedule,
   task,
   transition,
+  workTask,
 } from "../domain.js";
 import type { Help, Review } from "../types.js";
 import { handle, id, text, tool } from "./schema.js";
@@ -19,13 +20,15 @@ export const requestTools = {
     { task: id, to: handle.optional(), question: text() },
     "worker",
     ({ state: s, me, now, emit }, a) => {
-      const t = task(s, a.task),
+      const t = workTask(s, a.task),
         to = a.to ?? coordinator(s).id;
       if (to === me.id || member(s, to).role === "critic")
         throw new Error("Choose another teammate");
       const h: Help = { id: s.help.length + 1, task: t.id, from: me.id, to, question: a.question };
       s.help.push(h);
-      if (t.assignee === me.id && t.status !== "done") {
+      const alreadyWaiting = s.help.some((r) => r.task === t.id && r.pausesTask && !r.answer);
+      if (t.assignee === me.id && (["todo", "in_progress"].includes(t.status) || alreadyWaiting)) {
+        h.pausesTask = true;
         dropPending(s, t.id);
         transition(t, "blocked", now);
       }
@@ -48,7 +51,11 @@ export const requestTools = {
         (j) => j.kind !== "help" || j.ref !== h.id || j.startedAt !== undefined,
       );
       const t = task(s, h.task);
-      if (t.status === "blocked" && !s.help.some((r) => r.task === t.id && !r.answer)) {
+      if (
+        h.pausesTask &&
+        t.status === "blocked" &&
+        !s.help.some((r) => r.task === t.id && r.pausesTask && !r.answer)
+      ) {
         transition(t, "todo", now);
         schedule(s, t, now, `Resume after help: ${a.answer}`);
       }
@@ -61,12 +68,12 @@ export const requestTools = {
     { task: id, brief: text() },
     "worker",
     ({ state: s, me, emit, now }, a) => {
-      const t = task(s, a.task);
+      const t = workTask(s, a.task);
       if (!s.criticModel) throw new Error("Ask the coordinator to choose a critic model first");
       if (
         !canStart(s, t) ||
         s.reviews.some((r) => r.task === t.id && !r.verdict && !r.error) ||
-        s.help.some((h) => h.task === t.id && !h.answer)
+        s.help.some((h) => h.task === t.id && h.pausesTask && !h.answer)
       )
         throw new Error("Resolve dependencies or outstanding requests first");
       const id = s.reviews.length + 1,
@@ -107,6 +114,7 @@ export const requestTools = {
       r.verdict = a.verdict;
       if (!r.stale && a.verdict === "pass") transition(t, "done", now);
       else if (t.status === "review") {
+        if (!s.members.some((m) => m.active && m.id === t.assignee)) t.assignee = coordinator(s).id;
         transition(t, "todo", now);
         schedule(
           s,

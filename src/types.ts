@@ -44,6 +44,7 @@ export interface Task {
   updatedAt: number;
   activeMs: number;
   startedAt: number | null;
+  isGoal?: boolean;
   usage: Usage;
   goal?: number;
 }
@@ -96,6 +97,7 @@ export interface Help {
   from: string;
   to: string;
   question: string;
+  pausesTask?: boolean;
   answer?: string;
   answeredBy?: string;
 }

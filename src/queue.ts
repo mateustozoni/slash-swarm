@@ -38,6 +38,7 @@ export function beginGoal(store: Swarm, goal: string) {
       description: goal,
     });
     root.goal = undefined;
+    root.isGoal = true;
     root.assignee = lead.id;
     s.goal = root.id;
     enqueue(s, now, { agent: lead.id, task: root.id, kind: "plan", brief: goal });
