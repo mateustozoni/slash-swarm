@@ -108,3 +108,45 @@ it("creates a fresh model-bound critic per request, records evidence and rejects
   expect(verdict.stale).toBe(true);
   expect(s.snapshot(lead).tasks[0]?.status).not.toBe("done");
 });
+
+it("holds completion pending a real independent verdict", () => {
+  const { s, staff } = fixture();
+  s.call(lead, "task_create", { title: "API", assignee: tester.id });
+  expect(() => s.call(lead, "review_request", { task: 1, brief: "test" })).toThrow(/model/);
+  staff();
+  const r = s.call(tester, "review_request", { task: 1, brief: "test" });
+  expect(() => s.call(tester, "review_request", { task: 1, brief: "test" })).toThrow(/outstanding/);
+  expect(() =>
+    s.call(lead, "task_update", { task: 1, revision: r.revision, status: "done" }),
+  ).toThrow(/outstanding/);
+  expect(() =>
+    s.call(lead, "task_delegate", { task: 1, revision: r.revision, to: r.critic }),
+  ).toThrow();
+  expect(() => s.call(lead, "task_create", { title: "side quest", assignee: r.critic })).toThrow();
+  expect(() =>
+    s.call(lead, "team_replace", { agent: r.critic, replacement: "hack", model: "fast" }),
+  ).toThrow();
+  expect(() =>
+    s.call({ id: r.critic }, "review_submit", { review: 55, verdict: "pass", evidence: "none" }),
+  ).toThrow();
+  s.call({ id: r.critic }, "review_submit", {
+    review: r.id,
+    verdict: "pass",
+    evidence: "all cases pass",
+  });
+  expect(s.snapshot(tester)).toMatchObject({ tasks: [{ status: "done" }], jobs: [] });
+});
+it("paginates channel history and validates audiences", () => {
+  const { s } = fixture();
+  expect(() => s.call(lead, "channel_open", { members: [lead.id] })).toThrow();
+  expect(() => s.call(lead, "channel_open", { members: [designer.id, tester.id] })).toThrow();
+  for (const text of ["first", "middle", "last"]) s.call(lead, "chat_send", { text });
+  expect(s.call(tester, "chat_read", { after: 1, limit: 1 }).messages[0]?.text).toBe("middle");
+  expect(s.call(tester, "chat_read", { latest: true, limit: 1 }).messages[0]?.text).toBe("last");
+  s.call(lead, "task_create", { title: "Find help" });
+  expect(() => s.call(lead, "help_request", { task: 1, question: "Who?" })).toThrow();
+  const h = s.call(designer, "help_request", { task: 1, question: "Who?" });
+  s.call(lead, "team_replace", { agent: lead.id, replacement: "bob", model: "fast" });
+  s.call({ id: "bob" }, "help_answer", { request: h.id, answer: "Me" });
+  expect(s.snapshot(tester).help[0]?.answeredBy).toBe("bob");
+});

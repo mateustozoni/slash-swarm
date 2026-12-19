@@ -49,7 +49,7 @@ describe("A squad is an identity boundary", () => {
     const key = s.issueKey(tester.id);
     const second = open(),
       old = second.login(key);
-    expect(() => s.login(key + "X")).toThrow();
+    expect(() => s.login(`${key}X`)).toThrow();
     const task = s.call(old, "task_create", {
       title: "Pin down a regression",
       assignee: tester.id,
@@ -177,4 +177,44 @@ describe("Shared live board", () => {
       expect.objectContaining({ ...log, model: "fast", agent: tester.id }),
     ]);
   });
+});
+
+it("delegates assigned tasks, releases them and respects required roles", () => {
+  const { s, staff } = fixture();
+  staff();
+  expect(() => s.call(lead, "team_models", {})).toThrow();
+  expect(() =>
+    s.call(lead, "team_add", { agent: "ann", model: "fast", persona: "unknown", role: "tester" }),
+  ).toThrow();
+  s.call(lead, "team_add", { agent: "ann", model: "fast", role: "developer" });
+  const a = s.call(designer, "task_create", {
+    title: "Spec",
+    assignee: "ann",
+    description: "criteria",
+  });
+  expect(() => s.call(lead, "team_remove", { agent: "ann" })).toThrow(/work/);
+  expect(() => s.call(tester, "task_claim", { task: 1, revision: 1 })).toThrow(/available/);
+  const x = s.call({ id: "ann" }, "task_delegate", {
+    task: a.id,
+    revision: a.revision,
+    to: tester.id,
+    brief: "test",
+  });
+  expect(s.snapshot(lead).jobs.map((j) => j.agent)).toEqual([tester.id]);
+  s.call(lead, "team_remove", { agent: "ann" });
+  s.call(tester, "task_delegate", { task: x.id, revision: x.revision });
+  expect(s.snapshot(lead).jobs).toEqual([]);
+  const updated = s.call(designer, "task_update", {
+    task: 1,
+    revision: 3,
+    title: "New spec",
+    status: "in_progress",
+    dependsOn: [],
+    metadata: { value: 1 },
+  });
+  expect(updated).toMatchObject({ assignee: designer.id, title: "New spec" });
+  expect(() =>
+    s.call(lead, "task_update", { task: 1, revision: updated.revision, dependsOn: [2] }),
+  ).toThrow(/not found/);
+  expect(s.call(lead, "persona_list", {}).personas).toEqual([]);
 });
