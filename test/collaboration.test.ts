@@ -1,0 +1,110 @@
+import { expect, it } from "vitest";
+import { designer, fixture, lead, tester } from "./fixture.js";
+
+it("sends squad, private group and DM messages, with scoped binary attachments, history and event delivery", () => {
+  const { s, open, staff } = fixture();
+  staff();
+  const c = s.snapshot(lead).cursor;
+  const dm = s.call(tester, "channel_open", { members: [designer.id] });
+  expect(s.call(designer, "channel_open", { members: [tester.id] }).id).toBe(dm.id);
+  const group = s.call(tester, "channel_open", { name: "Design review", members: [designer.id] });
+  const file = { name: "plan.bin", mime: "application/octet-stream", base64: "AAECA/7/" };
+  const msg = s.call(designer, "chat_send", { channel: dm.id, text: "Private details", file });
+  expect(msg.file).toMatchObject({ name: file.name, size: 6 });
+  expect(msg.file).not.toHaveProperty("base64");
+  expect(open().call(tester, "file_read", { file: msg.file!.id })).toMatchObject(file);
+  s.call(designer, "chat_send", { channel: group.id, text: "group secret" });
+  s.call(lead, "chat_send", { text: "hello everyone" });
+  expect(s.call(tester, "chat_read", { channel: dm.id }).messages).toMatchObject([
+    { text: "Private details", author: designer.id },
+  ]);
+  expect(s.call(designer, "chat_read", {}).messages[0]?.text).toBe("hello everyone");
+  for (const channel of [dm.id, group.id]) {
+    expect(() => s.call(lead, "chat_read", { channel })).toThrow(/channel/);
+    expect(() => s.call(lead, "chat_send", { channel, text: "intruder" })).toThrow(/channel/);
+  }
+  expect(() => s.call(lead, "file_read", { file: msg.file!.id })).toThrow(/file/);
+  expect(s.snapshot(lead).channels.map((ch) => ch.id)).toEqual(["squad"]);
+  expect(s.events(lead, c, 10).events.map((e) => e.type)).toEqual(["chat.sent"]);
+  expect(s.events(tester, c, 10).events.map((e) => e.type)).toEqual([
+    "channel.opened",
+    "channel.opened",
+    "chat.sent",
+    "chat.sent",
+    "chat.sent",
+  ]);
+  s.call(lead, "team_replace", { agent: designer.id, replacement: "newbie", model: "fast" });
+  expect(() => s.call({ id: "newbie" }, "file_read", { file: msg.file!.id })).toThrow();
+});
+it("rejects spoofed authors, traversal filenames, malformed and oversized files atomically", () => {
+  const { s } = fixture();
+  const c = s.snapshot(lead).cursor;
+  expect(() => s.call(lead, "chat_send", { text: "hi", author: tester.id })).toThrow();
+  expect(() => s.call(lead, "chat_send", {})).toThrow();
+  for (const file of [
+    { name: "../x", base64: "QQ==" },
+    { name: "a\\b", base64: "QQ==" },
+    { name: "x", base64: "QQ$$" },
+    { name: "x", base64: "A".repeat(1_500_000) },
+  ]) {
+    expect(() => s.call(lead, "chat_send", { file })).toThrow();
+  }
+  expect(s.snapshot(lead).cursor).toBe(c);
+  expect(s.call(lead, "chat_read", {}).messages).toEqual([]);
+});
+it("routes help to a worker and schedules the blocked owner after a reply", () => {
+  const { s, staff } = fixture();
+  staff();
+  s.call(lead, "task_create", { title: "Test sign-in" });
+  s.call(tester, "task_claim", { task: 1, revision: 1 });
+  const ask = s.call(tester, "help_request", { task: 1, to: designer.id, question: "Which path?" });
+  expect(s.snapshot(lead)).toMatchObject({
+    tasks: [{ status: "blocked" }],
+    jobs: [{ agent: designer.id, kind: "help" }],
+  });
+  expect(() => s.call(tester, "help_answer", { request: ask.id, answer: "myself" })).toThrow();
+  s.call(designer, "help_answer", { request: ask.id, answer: "/login" });
+  expect(s.snapshot(lead)).toMatchObject({
+    help: [{ answer: "/login" }],
+    jobs: [{ agent: tester.id, kind: "task" }],
+    tasks: [{ status: "todo" }],
+  });
+  expect(() => s.call(designer, "help_answer", { request: ask.id, answer: "again" })).toThrow();
+});
+it("creates a fresh model-bound critic per request, records evidence and rejects stale approvals", () => {
+  const { s, staff } = fixture();
+  staff();
+  s.call(lead, "task_create", { title: "Ship the parser" });
+  s.call(tester, "task_claim", { task: 1, revision: 1 });
+  const review = s.call(designer, "review_request", { task: 1, brief: "Try invalid input" });
+  const critic = { id: review.critic };
+  expect(s.snapshot(lead).members).toContainEqual(
+    expect.objectContaining({ id: critic.id, role: "critic", model: "judge" }),
+  );
+  expect(() =>
+    s.call(tester, "review_submit", { review: review.id, verdict: "pass", evidence: "tried it" }),
+  ).toThrow();
+  expect(() =>
+    s.call(critic, "task_update", { task: 1, revision: review.revision, status: "done" }),
+  ).toThrow();
+  s.call(critic, "review_submit", {
+    review: review.id,
+    verdict: "fail",
+    evidence: "Empty input crashes",
+  });
+  expect(() => s.snapshot(critic)).toThrow();
+  const b = s.snapshot(lead);
+  expect(b.tasks[0]?.status).toBe("todo");
+  expect(b.jobs[0]?.agent).toBe(tester.id);
+  expect(b.reviews[0]).toMatchObject({ verdict: "fail", evidence: "Empty input crashes" });
+  const second = s.call(tester, "review_request", { task: 1, brief: "Try again" });
+  expect(second.critic).not.toBe(critic.id);
+  s.call(tester, "task_update", { task: 1, revision: second.revision, description: "new version" });
+  const verdict = s.call({ id: second.critic }, "review_submit", {
+    review: second.id,
+    verdict: "pass",
+    evidence: "tested previous version",
+  });
+  expect(verdict.stale).toBe(true);
+  expect(s.snapshot(lead).tasks[0]?.status).not.toBe("done");
+});

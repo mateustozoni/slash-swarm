@@ -1,0 +1,46 @@
+{
+  "name": "slash-swarm",
+  "version": "0.1.0",
+  "description": "A local, MCP-native squad harness with a live terminal board",
+  "type": "module",
+  "bin": {
+    "swarm": "dist/cli.js",
+    "slash-swarm": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "agents",
+    "skills",
+    "docs",
+    "CLAUDE.md",
+    ".claude/commands/swarm.md",
+    "assets"
+  ],
+  "engines": {
+    "node": ">=24.14.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepare": "npm run build",
+    "start": "node dist/cli.js",
+    "demo": "node dist/cli.js demo",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "check": "npm run typecheck && npm run lint && npm run build && npm run test:coverage"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "string-width": "^8.1.0",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@types/node": "^24.19.5",
+    "@vitest/coverage-v8": "^4.1.12",
+    "@xterm/headless": "^6.0.0",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.12"
+  }
+}
