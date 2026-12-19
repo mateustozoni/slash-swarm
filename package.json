@@ -30,7 +30,8 @@
     "test:coverage": "vitest run --coverage",
     "check": "npm run typecheck && npm run lint && npm run test:coverage",
     "pretest": "npm run build",
-    "pretest:coverage": "npm run build"
+    "pretest:coverage": "npm run build",
+    "test:codex": "npm run build && node scripts/smoke-codex.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",

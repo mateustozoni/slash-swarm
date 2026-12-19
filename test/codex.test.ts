@@ -34,6 +34,8 @@ let prompt="";process.stdin.setEncoding("utf8");process.stdin.on("data", chunk=>
   );
   expect(args.join(" ")).toContain("mcp_servers.swarm");
   expect(args.join(" ")).toContain("SWARM_KEY");
+  expect(args).toContain('mcp_servers.swarm.default_tools_approval_mode="approve"');
+  expect(args.join(" ")).not.toMatch(/danger-full-access|approval_policy|dangerously-bypass/);
   expect(args.join(" ")).not.toContain(run.key);
 });
 it("reports missing executables, malformed output, failures and aborts without leaking child credentials", async () => {
