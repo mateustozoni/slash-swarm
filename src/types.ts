@@ -114,7 +114,17 @@ export interface Review {
   error?: string;
 }
 export type JobKind = "task" | "help" | "review" | "plan" | "synthesis";
+export interface T3Config {
+  provider: string;
+  tier?: string;
+  effort?: string;
+  parallel: number;
+  limit: number;
+  sandbox: "off" | "sbx" | "container";
+}
 export interface Job {
+  runtime?: "t3" | "codex";
+  t3TaskId?: string;
   id: number;
   kind: JobKind;
   agent: string;
@@ -127,6 +137,7 @@ export interface Job {
   model?: string;
 }
 export interface State {
+  t3?: T3Config & { used: number };
   name: string;
   models: string[];
   criticModel: string | null;

@@ -25,6 +25,7 @@ export class Store {
    CREATE INDEX IF NOT EXISTS by_channel ON messages(channel,id);
    CREATE TABLE IF NOT EXISTS logs (id INTEGER PRIMARY KEY, task INTEGER, agent TEXT, source TEXT, key TEXT, body TEXT,
      UNIQUE(task,agent,source,key));
+   CREATE TABLE IF NOT EXISTS t3_assignments (id TEXT PRIMARY KEY, run INTEGER UNIQUE, joined INTEGER);
    CREATE TABLE IF NOT EXISTS credentials (hash TEXT PRIMARY KEY, agent TEXT, run INTEGER);
    CREATE TABLE IF NOT EXISTS skills (id TEXT PRIMARY KEY, summary TEXT, body TEXT);
    CREATE TABLE IF NOT EXISTS personas (id TEXT PRIMARY KEY, body TEXT);`);

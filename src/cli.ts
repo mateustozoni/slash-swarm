@@ -24,6 +24,7 @@ import { beginGoal, resumeGoal } from "./queue.js";
 import { drain, limits } from "./runner.js";
 import { runIsolated, type SandboxOptions, sandboxMode } from "./sandbox.js";
 import { blankState, Swarm } from "./swarm.js";
+import { t3Command } from "./t3-command.js";
 import { Dashboard, readFeed, render } from "./tui/index.js";
 import type { Action, Feed } from "./tui/state.js";
 import { terminal } from "./tui/terminal.js";
@@ -32,6 +33,10 @@ import { clean } from "./tui/text.js";
 const help = `/swarm  ·  local agent squads
 
   swarm                           Open the live terminal dashboard
+  swarm t3 start "goal" --open    Prepare native delegation from a running T3 conversation
+  swarm t3 call TOOL [JSON]       Use the coordinator MCP tools inside T3
+  swarm t3 next | bind | finish   Reserve, associate and settle T3 assignments
+  swarm t3 resume | open          Continue or reopen the external UI
   swarm demo                      Run an isolated, scripted MCP demonstration
   swarm init --model MODEL        Create a squad without launching any workers
   swarm run "goal" [--model M]    Start a coordinator and follow the squad live
@@ -83,6 +88,15 @@ function parse(args: string[]) {
       timeout: { type: "string" },
       write: { type: "boolean" },
       sandbox: { type: "string" },
+      open: { type: "boolean" },
+      provider: { type: "string" },
+      tier: { type: "string" },
+      effort: { type: "string" },
+      result: { type: "string" },
+      error: { type: "string" },
+      "task-id": { type: "string" },
+      "input-tokens": { type: "string" },
+      "output-tokens": { type: "string" },
     },
   });
   const slash = positionals[0] === "slash";
@@ -99,6 +113,8 @@ function parse(args: string[]) {
     "shell",
     "dashboard",
     "sandbox",
+    "t3",
+    "t3-mcp",
   ];
   if (slash && positionals[0] && !known.includes(positionals[0])) positionals.unshift("run");
   const [action = "dashboard", ...rest] = positionals;
@@ -107,6 +123,7 @@ function parse(args: string[]) {
   return {
     action,
     target: rest.join(" "),
+    rest,
     ...values,
     sandbox: sandboxMode.parse(
       values.sandbox ?? process.env.SWARM_SANDBOX ?? (action === "sandbox" ? "sbx" : "off"),
@@ -118,9 +135,9 @@ function shell() {
   const quote = (s: string) => `'${s.replaceAll("'", "'\\''")}'`;
   return `function /swarm() { ${quote(process.execPath)} ${quote(fileURLToPath(import.meta.url))} slash "$@"; }`;
 }
-async function serve(s: Swarm, key: string | undefined, backend: SandboxOptions["backend"]) {
-  if (!key) throw new Error("Provide SWARM_KEY or --key-file");
-  const server = serverFor(s, s.login(key), { backend });
+async function serve(s: Swarm, key: string | undefined | null, backend: SandboxOptions["backend"]) {
+  if (key === undefined) throw new Error("Provide SWARM_KEY or --key-file");
+  const server = serverFor(s, key === null ? undefined : s.login(key), { backend });
   const transport = new StdioServerTransport();
   const ended = new Promise<void>((done) => {
     process.stdin.once("end", done);
@@ -157,6 +174,7 @@ function preview(name: string, models: string[]): Feed {
 async function session(s: Swarm, home: string, v: Options) {
   const interactive = !!(process.stdin.isTTY && process.stdout.isTTY && !v.json && !v.plain);
   const key = v["key-file"] ? readFileSync(v["key-file"], "utf8").trim() : undefined;
+  if (v.action === "t3-mcp") return serve(s, null, v.sandbox);
   if (v.action === "mcp") return serve(s, key ?? process.env.SWARM_KEY, v.sandbox);
   if (v.action === "key") return saveKey(s, v.target, v.out);
   const demo = v.action === "demo";
@@ -189,6 +207,10 @@ async function session(s: Swarm, home: string, v: Options) {
   }
   if (v.action === "init") {
     console.log(clean(`Initialized ${name} in ${home}`));
+    return;
+  }
+  if (v.action === "t3") {
+    console.log(JSON.stringify(await t3Command(s, home, v.rest, v), null, 2));
     return;
   }
   const fixed = key === undefined ? undefined : s.login(key);
@@ -309,7 +331,10 @@ export async function main(args: string[]) {
   const path = join(home, "swarm.sqlite");
   try {
     if (!existsSync(path)) {
-      if (!["init", "demo", "run", "dashboard"].includes(v.action))
+      if (
+        !["init", "demo", "run", "dashboard", "t3-mcp"].includes(v.action) &&
+        !(v.action === "t3" && v.rest[0] === "start")
+      )
         throw new Error("No squad here. Run swarm init --model MODEL first.");
       mkdirSync(home, { recursive: true, mode: 0o700 });
       closeSync(openSync(path, "a", 0o600));

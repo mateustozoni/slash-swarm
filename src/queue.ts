@@ -10,7 +10,7 @@ import {
 } from "./domain.js";
 import type { Swarm } from "./swarm.js";
 import { createTask } from "./tools/tasks.js";
-import type { Job, Persona, State, Task } from "./types.js";
+import type { Job, Persona, State, T3Config, Task } from "./types.js";
 
 export interface Assignment {
   job: Job & { model: string; startedAt: number };
@@ -28,10 +28,12 @@ export interface Outcome {
 }
 const leaseMs = 20_000;
 
-export function beginGoal(store: Swarm, goal: string) {
+export function beginGoal(store: Swarm, goal: string, t3?: T3Config) {
   return store.transaction(true, (s, now) => {
     if (s.goal && task(s, s.goal).status !== "done")
       throw new Error("A goal is still open. Use swarm resume.");
+    if (s.jobs.length) throw new Error("Settle existing assignments before starting a new goal.");
+    s.t3 = t3 ? { ...t3, used: 0 } : undefined;
     const lead = coordinator(s);
     const root = createTask(context(store, s, lead, now), {
       title: goal.trim().slice(0, 150),
@@ -45,8 +47,9 @@ export function beginGoal(store: Swarm, goal: string) {
     return root.id;
   });
 }
-export function resumeGoal(store: Swarm) {
+export function resumeGoal(store: Swarm, t3 = false) {
   return store.transaction(true, (s, now) => {
+    if (!!s.t3 !== t3) throw new Error("Use the original runner (T3 or Codex) to resume.");
     recover(store, s, now);
     if (!s.goal || task(s, s.goal).status === "done")
       throw new Error("No unfinished goal. Use swarm run or swarm work.");
@@ -117,37 +120,43 @@ function runnable(s: State, j: Job) {
 // BEGIN IMMEDIATE protects both the selection and credential issuance across runners.
 export function claim(store: Swarm, parallel: number): Assignment | undefined {
   return store.transaction(true, (s, now) => {
-    recover(store, s, now);
-    const running = s.jobs.filter((j) => j.startedAt !== undefined);
-    if (running.length >= parallel) return;
-    let job = s.jobs.find((j) => runnable(s, j));
-    if (!job && s.goal && !running.length && task(s, s.goal).status === "review") {
-      job = enqueue(s, now, {
-        agent: coordinator(s).id,
-        task: s.goal,
-        kind: "synthesis",
-        brief: "Reconcile the squad's work.",
-      });
-    }
-    if (!job) return;
-    const m = member(s, job.agent),
-      t = task(s, job.task);
-    const leased = Object.assign(job, {
-      model: m.model!,
-      startedAt: now,
-      leaseUntil: now + leaseMs,
-    });
-    if (["plan", "task", "synthesis"].includes(job.kind)) transition(t, "in_progress", now);
-    const key = store.key({ id: m.id, run: job.id });
-    store.append({
-      at: now,
-      type: "run.started",
-      actor: m.id,
-      task: t.id,
-      detail: `${job.kind} · ${leased.model}`,
-    });
-    return { job: leased, key, role: m.role, prompt: promptFor(store, s, job, t) };
+    if (s.t3) throw new Error("This squad is managed by T3. Use swarm t3 next.");
+    const dispatch = reserve(store, s, now, parallel);
+    if (!dispatch) return;
+    return { ...dispatch, key: store.key({ id: dispatch.job.agent, run: dispatch.job.id }) };
   });
+}
+export function reserve(store: Swarm, s: State, now: number, parallel: number) {
+  recover(store, s, now);
+  const running = s.jobs.filter((j) => j.startedAt !== undefined);
+  if (running.length >= parallel) return;
+  let job = s.jobs.find((j) => runnable(s, j));
+  if (!job && s.goal && !running.length && task(s, s.goal).status === "review") {
+    job = enqueue(s, now, {
+      agent: coordinator(s).id,
+      task: s.goal,
+      kind: "synthesis",
+      brief: "Reconcile the squad's work.",
+    });
+  }
+  if (!job) return;
+  const m = member(s, job.agent),
+    t = task(s, job.task);
+  const leased = Object.assign(job, {
+    model: m.model!,
+    startedAt: now,
+    leaseUntil: now + (s.t3 ? 60 * 60 * 1000 : leaseMs),
+  });
+  if (["plan", "task", "synthesis"].includes(job.kind)) transition(t, "in_progress", now);
+  leased.runtime = s.t3 ? "t3" : "codex";
+  store.append({
+    at: now,
+    type: "run.started",
+    actor: m.id,
+    task: t.id,
+    detail: `${job.kind} · ${leased.model}`,
+  });
+  return { job: leased, role: m.role, prompt: promptFor(store, s, job, t) };
 }
 export function renew(store: Swarm, id: number) {
   return store.transaction(true, (s, now) => {
@@ -179,6 +188,7 @@ function settle(store: Swarm, s: State, j: Job, now: number, result: Outcome) {
   const t = task(s, j.task);
   s.jobs = s.jobs.filter((k) => k.id !== j.id);
   store.db.prepare("DELETE FROM credentials WHERE run=?").run(j.id);
+  store.db.prepare("DELETE FROM t3_assignments WHERE run=?").run(j.id);
   let error = result.error;
   if (j.kind === "plan" || j.kind === "synthesis") error = settleRoot(s, t, j, now, result);
   if (j.kind === "task" && t.assignee === j.agent) {
@@ -213,6 +223,8 @@ function settle(store: Swarm, s: State, j: Job, now: number, result: Outcome) {
     costUsd: result.costUsd,
     details: {
       kind: j.kind,
+      runtime: j.runtime,
+      t3TaskId: j.t3TaskId,
       outcome,
       cachedInputTokens: result.cachedInputTokens,
       startedAt: j.startedAt,
@@ -233,10 +245,12 @@ function recover(store: Swarm, s: State, now: number) {
       settle(store, s, j, j.leaseUntil, { error: "Worker lease expired" });
   }
 }
-export function finish(store: Swarm, id: number, result: Outcome) {
+export function finish(store: Swarm, id: number, result: Outcome, t3 = false) {
   return store.transaction(true, (s, now) => {
     recover(store, s, now);
     const j = s.jobs.find((j) => j.id === id && j.startedAt !== undefined);
+    if (t3 && !j) throw new Error("Inactive T3 assignment");
+    if (j && (j.runtime === "t3") !== t3) throw new Error("Wrong runner");
     return j ? settle(store, s, j, now, result) : false;
   });
 }
