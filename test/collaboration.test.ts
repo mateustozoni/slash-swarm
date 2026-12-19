@@ -150,3 +150,32 @@ it("paginates channel history and validates audiences", () => {
   s.call({ id: "bob" }, "help_answer", { request: h.id, answer: "Me" });
   expect(s.snapshot(tester).help[0]?.answeredBy).toBe("bob");
 });
+
+it("transfers full-size artifacts in authorized chunks and supports UTF-8 text files", () => {
+  const { s } = fixture();
+  const channel = s.call(tester, "channel_open", { members: [designer.id] }).id;
+  const data = Buffer.alloc(1024 * 1024, 213);
+  const file = s.call(designer, "chat_send", {
+    channel,
+    file: { name: "sample.bin", base64: data.toString("base64") },
+  }).file!.id;
+  const first = s.call(tester, "file_read", { file, limit: 6000 });
+  expect(first).toMatchObject({ size: data.length, offset: 0, next: 6000 });
+  expect(() => s.call(lead, "file_read", { file, offset: 6000 })).toThrow();
+  const rest = s.call(tester, "file_read", { file, offset: first.next, limit: data.length });
+  expect(rest.next).toBeNull();
+  expect(
+    Buffer.concat([Buffer.from(first.base64, "base64"), Buffer.from(rest.base64, "base64")]).equals(
+      data,
+    ),
+  ).toBe(true);
+  expect(() => s.call(tester, "file_read", { file, offset: data.length + 1 })).toThrow();
+  const body = "Olá, world! 🥝";
+  const note = s.call(designer, "chat_send", { file: { name: "note.md", text: body } }).file!;
+  expect(
+    Buffer.from(s.call(tester, "file_read", { file: note.id }).base64, "base64").toString(),
+  ).toBe(body);
+  expect(() =>
+    s.call(tester, "chat_send", { file: { name: "conflict", text: "why", base64: "YQ==" } }),
+  ).toThrow();
+});

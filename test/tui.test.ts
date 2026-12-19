@@ -113,3 +113,51 @@ it("uses exact terminal dimensions, escapes control codes and handles compact na
     }
   }
 });
+
+it("labels dependencies accurately and keeps message inspection stable while new messages arrive", () => {
+  const { s, ui } = live();
+  s.call(lead, "task_create", { title: "Ship", dependsOn: [1], assignee: designer.id });
+  const feed = () => readFeed(s, lead, ui);
+  const screen = () => render(feed(), ui, 102, 30, false).join("\n");
+  expect(screen()).toContain("Waiting");
+  ui.key("3", feed());
+  ui.key("return", feed());
+  expect(screen()).toContain("Ready to test");
+  s.call(lead, "chat_send", { text: "New message while reading" });
+  expect(screen()).toContain("Ready to test");
+  expect(screen()).not.toContain("New message while reading");
+  ui.key("escape", feed());
+  expect(screen()).toContain("New message while reading");
+  ui.key("1", feed());
+  ui.key("down", feed());
+  ui.key("return", feed());
+  expect(screen()).toContain("Card checkout");
+  ui.key("escape", feed());
+  ui.key("4", feed());
+  ui.key("return", feed());
+  expect(screen()).toContain("task.created");
+});
+it("shows file names, model mode and a compact assignment summary", () => {
+  const { s, ui } = live();
+  s.call(lead, "chat_send", { file: { name: "evidence.txt", base64: "T0s=" } });
+  const feed = () => readFeed(s, lead, ui);
+  const screen = () => render(feed(), ui, 120, 26, false).join("\n");
+  expect(screen()).toContain("Read-only");
+  ui.key("3", feed());
+  ui.key("return", feed());
+  expect(screen()).toContain("evidence.txt");
+  expect(screen()).toContain("2 bytes");
+  ui.key("escape", feed());
+  ui.key("M", feed());
+  expect(screen()).toContain("Coordinator model");
+  ui.key("escape", feed());
+  expect(ui.key("r", feed())).toEqual({ kind: "resume" });
+  ui.key("left", feed());
+  ui.key("home", feed());
+  ui.key("end", feed());
+  ui.key("n", feed());
+  expect(screen()).toContain("New goal");
+  ui.key("escape", feed());
+  ui.observer = true;
+  expect(ui.key("r", feed())).toBeUndefined();
+});
