@@ -1,25 +1,65 @@
 #!/usr/bin/env node
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import {
+  closeSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { codexWorker } from "./codex.js";
+import { demoGoal, demoSquad, demoWorker } from "./demo.js";
 import { coordinator } from "./domain.js";
 import { serverFor } from "./mcp.js";
 import { builtins, discoverPersonas } from "./personas.js";
-import { Swarm } from "./swarm.js";
+import { beginGoal, resumeGoal } from "./queue.js";
+import { drain } from "./runner.js";
+import { blankState, Swarm } from "./swarm.js";
+import { Dashboard, readFeed, render } from "./tui/index.js";
+import type { Action, Feed } from "./tui/state.js";
+import { terminal } from "./tui/terminal.js";
+import { clean } from "./tui/text.js";
+
+const help = `/swarm  ·  local agent squads
+
+  swarm                           Open the live terminal dashboard
+  swarm demo                      Run an isolated, scripted MCP demonstration
+  swarm init --model MODEL        Create a squad without launching any workers
+  swarm run "goal" [--model M]    Start a coordinator and follow the squad live
+  swarm resume                    Resume an unfinished goal
+  swarm work                      Drain queued assignments without a new goal
+  swarm board [--key-file PATH]   Observe the board as a member
+  swarm key MEMBER --out PATH     Issue a private MCP key to a new file
+  swarm mcp --key-file PATH       Serve MCP over stdio (or use SWARM_KEY)
+  swarm shell                     Print the /swarm function for bash and zsh
+
+  --home DIR          Squad state directory (default per working directory)
+  --name NAME         Squad name at initialization
+  --model ID          Bootstrap coordinator model (or SWARM_MODEL)
+  --models A,B,C      Optional allowed models, including the coordinator
+  --agents DIR        Additional trusted Markdown personas, repeatable at init
+  --parallel N        Max simultaneous workers (default 4)
+  --limit N           Run budget per invocation (default 24)
+  --timeout SECONDS   Timeout per worker (default 900)
+  --write             Allow workspace writes for non-critic workers
+  --plain / --json    One-shot text or JSON instead of the TUI
+
+Live runs use the local Codex CLI and can consume model credits. Demo is offline.`;
 
 export function defaultHome(cwd: string) {
   const key = createHash("sha256").update(cwd).digest("hex").slice(0, 12);
   return join(homedir(), ".local", "share", "slash-swarm", `${basename(cwd)}-${key}`);
 }
-export async function main(args: string[]) {
-  const {
-    values: v,
-    positionals: [action, target],
-  } = parseArgs({
+function parse(args: string[]) {
+  const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
     options: {
@@ -31,58 +71,226 @@ export async function main(args: string[]) {
       out: { type: "string" },
       "key-file": { type: "string" },
       json: { type: "boolean" },
+      plain: { type: "boolean" },
       help: { type: "boolean", short: "h" },
+      parallel: { type: "string" },
+      limit: { type: "string" },
+      timeout: { type: "string" },
+      write: { type: "boolean" },
     },
   });
-  if (v.help) {
-    console.log(
-      "swarm init --model MODEL [--models M1,M2] | key MEMBER --out FILE | board --json | mcp --key-file FILE",
+  const slash = positionals[0] === "slash";
+  if (slash) positionals.shift();
+  const known = [
+    "demo",
+    "init",
+    "run",
+    "resume",
+    "work",
+    "board",
+    "key",
+    "mcp",
+    "shell",
+    "dashboard",
+  ];
+  if (slash && positionals[0] && !known.includes(positionals[0])) positionals.unshift("run");
+  const [action = "dashboard", ...rest] = positionals;
+  if (!known.includes(action)) throw new Error("Unknown command. See swarm --help.");
+  if (action === "run" && !rest.join(" ").trim()) throw new Error('Use swarm run "your goal"');
+  return { action, target: rest.join(" "), ...values };
+}
+type Options = ReturnType<typeof parse>;
+function shell() {
+  const quote = (s: string) => `'${s.replaceAll("'", "'\\''")}'`;
+  return `function /swarm() { ${quote(process.execPath)} ${quote(fileURLToPath(import.meta.url))} slash "$@"; }`;
+}
+async function serve(s: Swarm, key?: string) {
+  if (!key) throw new Error("Provide SWARM_KEY or --key-file");
+  const server = serverFor(s, s.login(key));
+  const transport = new StdioServerTransport();
+  const ended = new Promise<void>((done) => {
+    process.stdin.once("end", done);
+    process.stdin.once("close", done);
+  });
+  await server.connect(transport);
+  await ended;
+  await server.close();
+}
+function saveKey(s: Swarm, agent: string, out?: string) {
+  if (!agent || !out) throw new Error("Use swarm key MEMBER --out FILE");
+  const fd = openSync(out, "wx", 0o600);
+  try {
+    writeFileSync(fd, `${s.issueKey(agent)}\n`);
+  } catch (error) {
+    rmSync(out, { force: true });
+    throw error;
+  } finally {
+    closeSync(fd);
+  }
+  console.log(clean(`Saved ${agent}'s key to ${out}`));
+}
+function preview(name: string, models: string[]): Feed {
+  const board = {
+    ...blankState(name, null, models),
+    cursor: 0,
+    self: "coordinator",
+    now: Date.now(),
+  };
+  return { board, channel: board.channels[0]!, messages: [], events: [], logs: [] };
+}
+async function session(s: Swarm, home: string, v: Options) {
+  const interactive = !!(process.stdin.isTTY && process.stdout.isTTY && !v.json && !v.plain);
+  const key = v["key-file"] ? readFileSync(v["key-file"], "utf8").trim() : undefined;
+  if (v.action === "mcp") return serve(s, key ?? process.env.SWARM_KEY);
+  if (v.action === "key") return saveKey(s, v.target, v.out);
+  const demo = v.action === "demo";
+  const ui = new Dashboard();
+  ui.demo = demo;
+  ui.observer = v.action === "board" || key !== undefined;
+  const models = v.models?.split(",").map((m) => m.trim()) ?? [];
+  const name = v.name ?? basename(process.cwd());
+  let ready = !!s.db.prepare("SELECT 1 FROM board").get();
+  function init(model: string) {
+    s.init(
+      demo ? demoSquad : { name, model, models },
+      discoverPersonas([fileURLToPath(builtins), ...(v.agents ?? [])]),
     );
+    ready = true;
+  }
+  if (!ready || v.action === "init") {
+    const model = demo ? demoSquad.model : (v.model ?? process.env.SWARM_MODEL);
+    if (model) init(model);
+    else if (!interactive || ui.observer || v.action === "init")
+      throw new Error("Set a coordinator model with --model");
+    else ui.input = "model";
+  }
+  if (v.action === "init") {
+    console.log(clean(`Initialized ${name} in ${home}`));
     return;
   }
-  const cwd = process.cwd(),
-    home = resolve(v.home ?? process.env.SWARM_HOME ?? defaultHome(cwd));
+  const fixed = key === undefined ? undefined : s.login(key);
+  const identity = () => fixed ?? s.transaction(false, (s) => ({ id: coordinator(s).id }));
+  const read = () => (ready ? readFeed(s, identity(), ui) : preview(name, models));
+  const worker = demo
+    ? demoWorker(home, 950 * (interactive ? 1 : 0))
+    : codexWorker({ home, write: v.write });
+  const config = {
+    parallel: v.parallel ? Number(v.parallel) : undefined,
+    limit: v.limit ? Number(v.limit) : undefined,
+    timeoutMs: v.timeout ? Number(v.timeout) * 1000 : undefined,
+  };
+  const initial: Action | undefined =
+    demo || v.action === "run"
+      ? { kind: "goal", value: demo ? demoGoal : v.target }
+      : ["resume", "work"].includes(v.action)
+        ? { kind: "resume" }
+        : undefined;
+  async function submit(action: Action, signal: AbortSignal): Promise<void> {
+    if (action.kind === "model") {
+      if (!ready) {
+        init(action.value);
+        if (initial) {
+          ui.running = true;
+          try {
+            await submit(initial, signal);
+          } finally {
+            ui.running = false;
+          }
+        }
+      } else
+        s.call(identity(), "team_models", {
+          members: [{ agent: identity().id, model: action.value }],
+        });
+      return;
+    }
+    if (!ready) {
+      ui.input = "model";
+      return;
+    }
+    if (action.kind === "message") {
+      s.call(identity(), "chat_send", { text: action.value, channel: action.channel });
+      ui.panel = 2;
+      ui.positions[2] = 0;
+      return;
+    }
+    if (ui.observer) throw new Error("Run without --key-file to launch as the operator.");
+    if (action.kind === "goal") beginGoal(s, action.value);
+    else if (action.kind === "resume" && v.action !== "work") {
+      const { board } = read();
+      if (board.goal && board.tasks[board.goal - 1]?.status !== "done") resumeGoal(s);
+      else if (!board.jobs.length) throw new Error("Nothing to resume. Press n for a new goal.");
+    }
+    const report = await drain(s, worker, { ...config, signal });
+    const { board } = read(),
+      root = board.goal ? board.tasks[board.goal - 1] : undefined;
+    const pending = board.jobs.length > 0 || (root && root.status !== "done");
+    ui.note = pending
+      ? `Paused · ${report.runs} runs · ${report.failed} failed · g details · r resume`
+      : `Finished · ${report.runs} runs · g synthesis · q quit`;
+    if (!interactive && (pending || report.failed)) process.exitCode = 1;
+  }
+  if (interactive) {
+    await terminal(ui, read, submit, ready ? initial : undefined);
+  } else {
+    const abort = new AbortController(),
+      stop = () => abort.abort();
+    process.once("SIGINT", stop);
+    process.once("SIGTERM", stop);
+    try {
+      if (initial) await submit(initial, abort.signal);
+      const feed = read();
+      if (v.json) console.log(JSON.stringify(feed.board, null, 2));
+      else {
+        console.log(
+          render(feed, ui, 110, 27, false)
+            .map((line) => line.trimEnd())
+            .join("\n"),
+        );
+        const root = feed.board.tasks.find((t) => t.id === feed.board.goal);
+        if (root?.result) console.log(`\n${clean(root.result)}`);
+      }
+    } finally {
+      process.off("SIGINT", stop);
+      process.off("SIGTERM", stop);
+    }
+  }
+}
+
+export async function main(args: string[]) {
+  const v = parse(args);
+  if (v.help) {
+    console.log(help);
+    return;
+  }
+  if (v.action === "shell") {
+    console.log(shell());
+    return;
+  }
+  const demo = v.action === "demo";
+  const home = demo
+    ? mkdtempSync(join(tmpdir(), "slash-swarm-demo-"))
+    : resolve(v.home ?? process.env.SWARM_HOME ?? defaultHome(process.cwd()));
   const path = join(home, "swarm.sqlite");
-  if (action === "init") mkdirSync(home, { recursive: true, mode: 0o700 });
-  else if (!existsSync(path)) throw new Error("No squad here. Run swarm init --model MODEL first.");
-  const s = new Swarm(path);
   try {
-    if (action === "init") {
-      if (!v.model) throw new Error("Set a coordinator model with --model");
-      const name = v.name ?? basename(cwd);
-      s.init(
-        { name, model: v.model, models: v.models?.split(",").map((m) => m.trim()) },
-        discoverPersonas([fileURLToPath(builtins), ...(v.agents ?? [])]),
-      );
-      console.log(`Initialized ${name} in ${home}`);
-    } else if (action === "key") {
-      if (!target || !v.out) throw new Error("Use swarm key MEMBER --out FILE");
-      writeFileSync(v.out, `${s.issueKey(target)}\n`, { flag: "wx", mode: 0o600 });
-      console.log(`Saved ${target}'s key to ${v.out}`);
-    } else if (action === "mcp") {
-      const key = v["key-file"]
-        ? readFileSync(v["key-file"], "utf8").trim()
-        : process.env.SWARM_KEY;
-      if (!key) throw new Error("Provide SWARM_KEY or --key-file");
-      const server = serverFor(s, s.login(key));
-      const transport = new StdioServerTransport();
-      await server.connect(transport);
-      await new Promise<void>((done) => {
-        process.stdin.once("end", done);
-        process.stdin.once("close", done);
-      });
-      await server.close();
-    } else if (action === "board") {
-      const id = s.transaction(false, (state) => coordinator(state).id);
-      console.log(JSON.stringify(s.snapshot({ id }), null, 2));
-    } else throw new Error("Unknown command. See swarm --help.");
+    if (!existsSync(path)) {
+      if (!["init", "demo", "run", "dashboard"].includes(v.action))
+        throw new Error("No squad here. Run swarm init --model MODEL first.");
+      mkdirSync(home, { recursive: true, mode: 0o700 });
+      closeSync(openSync(path, "a", 0o600));
+    }
+    const s = new Swarm(path);
+    try {
+      await session(s, home, v);
+    } finally {
+      s.close();
+    }
   } finally {
-    s.close();
+    if (demo) rmSync(home, { recursive: true, force: true });
   }
 }
 if (import.meta.main) {
   main(process.argv.slice(2)).catch((error) => {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(clean(error instanceof Error ? error.message : String(error)));
     process.exitCode = 1;
   });
 }

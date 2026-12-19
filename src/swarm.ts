@@ -6,7 +6,7 @@ import { requestTools } from "./tools/requests.js";
 import { allowed, model, text, tool } from "./tools/schema.js";
 import { taskTools } from "./tools/tasks.js";
 import { checkModel, teamTools } from "./tools/team.js";
-import { type Actor, type Persona, requiredRoles, type Snapshot } from "./types.js";
+import { type Actor, type Persona, requiredRoles, type Snapshot, type State } from "./types.js";
 
 function snapshot({ state, me, store, now }: Context): Snapshot {
   return {
@@ -34,31 +34,31 @@ export const commands = {
 };
 export type Command = keyof typeof commands;
 const init = z.strictObject({ name: text(100), model, models: z.array(model).default([]) });
+export function blankState(name: string, model: string | null, models: string[]): State {
+  return {
+    name,
+    models,
+    criticModel: null,
+    members: requiredRoles.map((role) => ({
+      id: role,
+      role,
+      model: role === "coordinator" ? model : null,
+      active: true,
+      instructions: "",
+    })),
+    channels: [{ id: "squad", name: "squad", members: [], kind: "squad" }],
+    tasks: [],
+    reviews: [],
+    help: [],
+    jobs: [],
+    nextJob: 1,
+  };
+}
 export class Swarm extends Store {
   init(options: z.input<typeof init>, personas: Persona[] = []) {
     const { name, model, models } = init.parse(options);
     checkModel({ models }, model);
-    this.initState(
-      {
-        name,
-        models,
-        criticModel: null,
-        members: requiredRoles.map((role) => ({
-          id: role,
-          role,
-          model: role === "coordinator" ? model : null,
-          active: true,
-          instructions: "",
-        })),
-        channels: [{ id: "squad", name: "squad", members: [], kind: "squad" }],
-        tasks: [],
-        reviews: [],
-        help: [],
-        jobs: [],
-        nextJob: 1,
-      },
-      personas,
-    );
+    this.initState(blankState(name, model, models), personas);
   }
   issueKey(id: string) {
     return this.transaction(true, (s) => {
