@@ -22,7 +22,7 @@ let prompt="";process.stdin.setEncoding("utf8");process.stdin.on("data", chunk=>
 });`,
     { mode: 0o700 },
   );
-  const result = await codexWorker({ home: dir, executable: script, write: true })(
+  const result = await codexWorker({ home: dir, executable: script, write: true, sandbox: "sbx" })(
     run,
     new AbortController().signal,
   );
@@ -34,6 +34,7 @@ let prompt="";process.stdin.setEncoding("utf8");process.stdin.on("data", chunk=>
   );
   expect(args.join(" ")).toContain("mcp_servers.swarm");
   expect(args.join(" ")).toContain("SWARM_KEY");
+  expect(args.join(" ")).toContain('"--sandbox","sbx"');
   expect(args).toContain('mcp_servers.swarm.default_tools_approval_mode="approve"');
   expect(args.join(" ")).not.toMatch(/danger-full-access|approval_policy|dangerously-bypass/);
   expect(args.join(" ")).not.toContain(run.key);

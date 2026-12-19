@@ -130,3 +130,11 @@ it("runs and resumes a goal through the shell path and reports an interrupted co
   expect(JSON.parse(output.at(-1)!).tasks[0].revision).toBeGreaterThan(3);
   expect(process.exitCode).toBe(1);
 });
+
+it("selects a sandbox explicitly and refuses unknown modes without launching work", async () => {
+  await expect(main(["sandbox", "--sandbox", "host"])).rejects.toThrow(/sbx|container/);
+  await expect(main(["sandbox", "--sandbox", "off"])).rejects.toThrow(/disabled/);
+  vi.stubEnv("PATH", dir);
+  await expect(main(["sandbox", "--sandbox", "sbx"])).rejects.toThrow(/ENOENT/);
+  expect(existsSync(join(dir, "swarm.sqlite"))).toBe(false);
+});
