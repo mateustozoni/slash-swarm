@@ -99,6 +99,10 @@ function parse(args: string[]) {
       "task-id": { type: "string" },
       "input-tokens": { type: "string" },
       "output-tokens": { type: "string" },
+      "started-at": { type: "string" },
+      "completed-at": { type: "string" },
+      "executed-model": { type: "string" },
+      "cost-usd": { type: "string" },
     },
   });
   const slash = positionals[0] === "slash";

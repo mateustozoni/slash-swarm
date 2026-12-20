@@ -25,6 +25,10 @@ interface Params {
   "task-id"?: string;
   "input-tokens"?: string;
   "output-tokens"?: string;
+  "executed-model"?: string;
+  "started-at"?: string;
+  "completed-at"?: string;
+  "cost-usd"?: string;
   open?: boolean;
 }
 function quote(s: string) {
@@ -94,7 +98,18 @@ export async function t3Command(s: Swarm, home: string, args: string[], params: 
   if (action === "next") return t3Next(s);
   if (action === "bind") return t3Bind(s, number.parse(target), params["task-id"] ?? "");
   if (action === "finish") {
+    let providerTiming: { startedAt: number; completedAt: number } | undefined;
+    if (params["started-at"] !== undefined || params["completed-at"] !== undefined) {
+      const iso = z.iso.datetime({ offset: true });
+      const startedAt = Date.parse(iso.parse(params["started-at"]));
+      const completedAt = Date.parse(iso.parse(params["completed-at"]));
+      if (completedAt < startedAt) throw new Error("Completion precedes provider start");
+      providerTiming = { startedAt, completedAt };
+    }
     return t3Finish(s, number.parse(target), {
+      providerTiming,
+      executedModel: params["executed-model"],
+      costUsd: z.coerce.number().nonnegative().optional().parse(params["cost-usd"]),
       text: readResult(params.result),
       error: readResult(params.error),
       inputTokens: number.optional().parse(params["input-tokens"]),

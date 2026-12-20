@@ -51,7 +51,7 @@ function childRequest(
       title: `/swarm · ${job.agent} · #${job.task}`,
       role: roleFor(role),
       task,
-      clientRequestId: assignment,
+      clientRequestId: randomUUID(),
       mode: "async",
       isolation: "shared",
       target: {

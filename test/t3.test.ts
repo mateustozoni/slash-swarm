@@ -174,7 +174,7 @@ it("keeps assignment binding out of T3 task ids, records actual provider timing 
   const batch = t3Next(s);
   const child = batch.children[0]!;
   expect(child.delegate.clientRequestId).not.toBe(child.assignment);
-  t3Bind(s, child.run, "native-" + child.delegate.clientRequestId);
+  t3Bind(s, child.run, `native-${child.delegate.clientRequestId}`);
   const { t3Command } = await import("../src/t3-command.js");
   const opts = { sandbox: "off" as const };
   const call = (...args: string[]) => t3Command(s, "/unused", args, opts);
