@@ -264,3 +264,13 @@ it("offers new assignments for T3 recovery and safely quotes external viewer pat
   expect(viewerCommand(path, "linux").args).toContain(path);
   expect(viewerCommand(path, "win32").bin).toBe("wt.exe");
 });
+
+it("keeps repeated TUI launches distinct and reuses the real T3 coordinator model on the next goal", async () => {
+  const { s, dir } = fixture();
+  const { t3Command, viewerCommand } = await import("../src/t3-command.js");
+  expect(viewerCommand(dir, "darwin").mac?.path).not.toBe(viewerCommand(dir, "darwin").mac?.path);
+  const opts = { model: "fast", provider: "codex", sandbox: "off" as const };
+  await t3Command(s, dir, ["start", "Current model"], opts);
+  expect(s.snapshot(lead).jobs[0]?.model).toBe("fast");
+  expect(s.snapshot(lead).t3?.provider).toBe("codex");
+});
