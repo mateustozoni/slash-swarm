@@ -40,6 +40,7 @@ export function beginGoal(store: Swarm, goal: string, t3?: T3Config) {
     s.t3 = t3 ? { ...t3, used: 0 } : undefined;
     const lead = coordinator(s);
     if (t3?.coordinatorModel) lead.model = checkModel(s, modelSchema.parse(t3.coordinatorModel));
+    s.goal = undefined;
     const root = createTask(context(store, s, lead, now), {
       title: goal.trim().slice(0, 150),
       description: goal,

@@ -200,6 +200,29 @@ export async function sandboxExec(
           !s.jobs.some((j) => j.agent === actor.id && j.task === t.id)
     )
       throw new Error("This is not your task");
+    // Startup, execution and cleanup are bounded by 90 + 120 + 15 seconds.
+    // A dead MCP process cannot release its reservation. Keep an audit record,
+    // never target an unverified runtime by a name recovered from disk.
+    s.sandboxes = s.sandboxes.filter((box) => {
+      if (now - box.startedAt <= 300000) return true;
+      store.record(task(s, box.task), {
+        agent: box.agent,
+        task: box.task,
+        source: "sandbox",
+        model: null,
+        key: box.name,
+        at: now,
+        details: { backend: box.backend, outcome: "interrupted", cleanup: "unconfirmed" },
+      });
+      store.append({
+        at: now,
+        actor: box.agent,
+        task: box.task,
+        type: "sandbox.interrupted",
+        detail: `Check cleanup of ${box.name}`,
+      });
+      return false;
+    });
     if (s.sandboxes.some((b) => b.agent === actor.id) || s.sandboxes.length >= 4)
       throw new Error("Sandbox already running or squad at capacity");
     const filenames = new Set<string>();
@@ -232,6 +255,7 @@ export async function sandboxExec(
     return result;
   } finally {
     store.transaction(true, (s, now) => {
+      if (!s.sandboxes.some((b) => b.name === name)) return;
       s.sandboxes = s.sandboxes.filter((b) => b.name !== name);
       const outcome =
         result?.exitCode === 0 ? "finished" : result?.timedOut ? "timed out" : "failed";

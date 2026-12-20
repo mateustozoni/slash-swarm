@@ -5,6 +5,7 @@ import {
   dropPending,
   enqueue,
   member,
+  reopenGoal,
   retire,
   schedule,
   task,
@@ -87,6 +88,7 @@ export const requestTools = {
       });
       dropPending(s, t.id);
       transition(t, "review", now);
+      reopenGoal(s, t, now);
       const r: Review = {
         id,
         task: t.id,

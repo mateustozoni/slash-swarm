@@ -5,6 +5,7 @@ import {
   dropPending,
   elapsed,
   member,
+  reopenGoal,
   schedule,
   task,
   transition,
@@ -54,6 +55,7 @@ export function createTask(ctx: Context, a: z.input<typeof createSchema>) {
   };
   s.tasks.push(t);
   validateDeps(s, t);
+  reopenGoal(s, t, now);
   if (t.assignee) schedule(s, t, now, t.description || t.title);
   emit("task.created", t.title, t.id);
   return t;
@@ -104,6 +106,7 @@ export const taskTools = {
       if (a.to && member(s, a.to).role === "critic") throw new Error("Use review_request");
       t.assignee = a.to ?? null;
       transition(t, "todo", now);
+      reopenGoal(s, t, now);
       schedule(s, t, now, a.brief ?? (t.description || t.title));
       emit("task.delegated", `${t.title} → ${a.to ?? "open"}`, t.id);
       return t;
@@ -136,7 +139,9 @@ export const taskTools = {
       }
       if (a.progress !== undefined) t.progress = a.progress;
       if (a.result) t.result = a.result;
-      const status = a.status ?? t.status;
+      const status = a.status ?? (a.progress === 100 ? "done" : t.status);
+      if (a.progress === 100 && status !== "done")
+        throw new Error("100% progress requires status done");
       if (["in_progress", "review", "done"].includes(status) && !canStart(s, t))
         throw new Error("Finish dependencies first");
       if (
@@ -148,6 +153,7 @@ export const taskTools = {
       if (status === "in_progress" && !t.assignee) t.assignee = ctx.me.id;
       if (status !== "todo") dropPending(s, t.id);
       transition(t, status, now);
+      reopenGoal(s, t, now);
       emit("task.updated", `${t.title} · ${status}`, t.id);
       return t;
     },

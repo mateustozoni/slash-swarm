@@ -60,6 +60,14 @@ export function transition(t: Task, status: Status, now: number) {
   t.revision++;
   t.updatedAt = now;
 }
+export function reopenGoal(s: State, t: Task, now: number) {
+  if (!t.goal || t.goal !== s.goal || t.status === "done") return;
+  const root = task(s, t.goal);
+  if (root.status === "done") {
+    transition(root, "review", now);
+    root.result = "";
+  }
+}
 export function enqueue(
   s: State,
   now: number,
