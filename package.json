@@ -15,7 +15,10 @@
     "CLAUDE.md",
     ".claude/commands/swarm.md",
     "assets",
-    "viewer"
+    "viewer",
+    "t3.json",
+    "src",
+    "scripts/smoke-codex.mjs"
   ],
   "engines": {
     "node": ">=24.14.0"
