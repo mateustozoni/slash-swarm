@@ -12,7 +12,7 @@ const terminal = new Terminal({
   scrollback: 0,
   fontSize: 14,
   fontFamily: '"SFMono-Regular",Consolas,"Liberation Mono",monospace',
-  lineHeight: 1.15,
+  lineHeight: 1,
   theme: { background: "#0a1015", foreground: "#dcE6ee", selectionBackground: "#224558" },
 });
 const fit = new FitAddon();
@@ -23,11 +23,17 @@ let token = location.hash.slice(1) || sessionStorage.getItem("swarm-viewer"),
   busy = false;
 if (location.hash) history.replaceState(null, "", location.pathname);
 const queue = [];
+let previous = "";
 function layout() {
   if (!ready || screen.hidden) return;
+  const before = `${terminal.cols}x${terminal.rows}`;
   terminal.options.fontSize =
     screen.clientWidth < 500 ? Math.max(10, Math.min(13, Math.floor(screen.clientWidth / 24))) : 14;
   fit.fit();
+  if (before !== `${terminal.cols}x${terminal.rows}`) {
+    terminal.reset();
+    previous = "";
+  }
 }
 function lock(message) {
   status.removeAttribute("data-live");
@@ -38,6 +44,7 @@ function lock(message) {
   sessionStorage.removeItem("swarm-viewer");
   token = null;
   state = undefined;
+  previous = "";
   queue.length = 0;
 }
 async function refresh() {
@@ -78,7 +85,10 @@ async function refresh() {
       button.setAttribute("aria-pressed", String(Number(button.dataset.key) === state.panel + 1));
     if (params.cols !== Math.min(260, terminal.cols) || params.rows !== Math.min(90, terminal.rows))
       return;
-    terminal.write(data.terminal);
+    if (previous !== data.terminal) {
+      terminal.write(data.terminal);
+      previous = data.terminal;
+    }
   } catch {
     status.textContent = "Reconectando…";
     status.removeAttribute("data-live");

@@ -99,11 +99,17 @@ function taskRows(f: Feed, t: Task, w: number, tall: boolean): Row[] {
 }
 function messageRows(m: Message, w: number, tall: boolean): Row[] {
   const text = m.text + (m.file ? `  ↳ ${m.file.name}` : "");
-  if (tall)
+  if (tall) {
+    const body = wrap(crop(text, (w - 2) * 4), w - 2);
     return [
       [[time(m.at), "quiet"], "  ", [m.author, "info"]],
-      ["  ", text],
+      ...body
+        .slice(0, 4)
+        .map(
+          (line, i): Row => ["  ", i === 3 && body.length > 4 ? crop(`${line} …`, w - 2) : line],
+        ),
     ];
+  }
   return [
     [
       [time(m.at).slice(0, 5), "quiet"],
@@ -151,18 +157,36 @@ function panelData(f: Feed, ui: Dashboard, p: Panel, w: number, h: number) {
     p === 2
       ? ` ${prefix[["squad", "dm", "group"].indexOf(channel.kind)]}${channel.name}`
       : ` · ${count}`;
-  for (let i = start; i < Math.min(start + capacity, count); i++) {
-    const rows =
-      p === 0
-        ? workerRows(f, b.members[i]!, w - 3, tall)
-        : p === 1
-          ? taskRows(f, tasks[i]!, w - 3, tall)
-          : p === 2
-            ? messageRows(f.messages[i]!, w - 3, tall)
-            : eventRows(f.events[i]!, w - 3, tall);
-    const focus = ui.panel === p && i === chosen;
-    for (const [index, row] of rows.entries())
-      lines.push({ row: [focus && !index ? "▸ " : "  ", ...row], focus });
+  if (p === 2 && count && tall) {
+    // Lay out complete messages around the selection. The default selection follows the newest.
+    const add = (i: number, prepend: boolean) => {
+      const rows = messageRows(f.messages[i]!, w - 3, true);
+      if (lines.length + rows.length > h) return false;
+      const focus = ui.panel === p && i === chosen;
+      const block = rows.map((row, index) => ({
+        row: [focus && !index ? "▸ " : "  ", ...row],
+        focus,
+      }));
+      if (prepend) lines.unshift(...block);
+      else lines.push(...block);
+      return true;
+    };
+    for (let i = chosen; i >= 0; i--) if (!add(i, true)) break;
+    for (let i = chosen + 1; i < count; i++) if (!add(i, false)) break;
+  } else {
+    for (let i = start; i < Math.min(start + capacity, count); i++) {
+      const rows =
+        p === 0
+          ? workerRows(f, b.members[i]!, w - 3, tall)
+          : p === 1
+            ? taskRows(f, tasks[i]!, w - 3, tall)
+            : p === 2
+              ? messageRows(f.messages[i]!, w - 3, tall)
+              : eventRows(f.events[i]!, w - 3, tall);
+      const focus = ui.panel === p && i === chosen;
+      for (const [index, row] of rows.entries())
+        lines.push({ row: [focus && !index ? "▸ " : "  ", ...row], focus });
+    }
   }
   if (!count) {
     const empty = [
@@ -224,7 +248,11 @@ function details(f: Feed, ui: Dashboard, w: number, h: number, color: boolean) {
     body("Tab    Next panel     Shift+Tab    Previous panel");
     body("↑ ↓    Select a row   Home / End   Jump to an edge");
     body("Enter  Inspect the selection       g  Goal and synthesis");
-    body(`c      Cycle visible channels      m  Write as ${f.board.self}`);
+    body(
+      ui.readOnly
+        ? "c      Cycle visible channels"
+        : `c      Cycle visible channels      m  Write as ${f.board.self}`,
+    );
     if (!ui.observer && !ui.demo) {
       heading("Run controls");
       body("n      Enter a new goal            r  Resume queued work");
@@ -233,8 +261,10 @@ function details(f: Feed, ui: Dashboard, w: number, h: number, color: boolean) {
     }
     heading("Session");
     body("Esc    Close details or cancel input");
-    body("q      Exit. While running, press twice to cancel and exit.");
-    body("Ctrl+C Stop foreground workers and exit.");
+    if (!ui.readOnly) {
+      body("q      Exit. While running, press twice to cancel and exit.");
+      body("Ctrl+C Stop foreground workers and exit.");
+    }
   } else if (ui.view === "detail" && index < 0) {
     body("This entry has left the live view. Press Esc to return.", "quiet");
   } else if (ui.view === "goal" || ui.panel === 1) {
@@ -432,7 +462,12 @@ function footer(f: Feed, ui: Dashboard, w: number, color: boolean) {
   } else if (ui.note) row = [[` ${ui.note}`, "warning"]];
   else if (ui.view !== "grid")
     row = [[" Esc", "highlight"], " back    ↑↓ scroll    PgUp/PgDn page"];
-  else if (w < 76) row = [" 1–4 pane · ↵ open · c chat · ? help · q quit"];
+  else if (w < 76)
+    row = [
+      ui.readOnly
+        ? " ↑↓ select · ↵ open · c chat · ? help"
+        : " 1–4 pane · ↵ open · c chat · ? help · q quit",
+    ];
   else
     row = [
       [" Tab", "highlight"],
@@ -461,14 +496,20 @@ export function render(f: Feed, ui: Dashboard, w: number, h: number, color = tru
   else if (w < 76 || h < 16) {
     lines.push(
       paint(
-        labels.map((s, i) => [` ${i + 1} ${s} `, ui.panel === i ? "highlight" : "quiet"]),
+        (w < 52 ? ["Team", "Tasks", "Chat", "Events"] : labels).map((s, i) => [
+          ` ${i + 1} ${s} `,
+          ui.panel === i ? "highlight" : "quiet",
+        ]),
         w,
         color,
       ),
     );
     lines.push(...panel(f, ui, ui.panel, w, height - 1, color));
   } else {
-    const top = Math.ceil(height * 0.54);
+    const top = Math.min(
+      Math.ceil(height * 0.54),
+      Math.max(8, 2 * Math.max(f.board.members.length, work(f.board).length) + 2),
+    );
     for (const [p, q, left, rows] of [
       [0, 1, Math.max(30, Math.floor(w * 0.35)), top],
       [2, 3, Math.floor(w * 0.59), height - top],

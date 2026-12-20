@@ -71,7 +71,7 @@ function getFrame(store: Swarm, actor: Actor, req: z.output<typeof requestSchema
   const { panel, channel, positions, view, offset, pinned } = ui;
   return {
     state: { panel, channel, positions, view, offset, pinned },
-    terminal: `\x1b[?25l\x1b[?7l${lines.map((line, i) => `\x1b[${i + 1};1H${line}`).join("")}`,
+    terminal: `\x1b[?1049h\x1b[?25l\x1b[?7l\x1b[H${lines.map((line, i) => `\x1b[${i + 1};1H${line}`).join("")}`,
   };
 }
 function trustedOrigin(req: IncomingMessage) {

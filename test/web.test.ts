@@ -114,9 +114,11 @@ it("keeps small-screen chat readable through live resizing and hides unavailable
   };
   await draw(132, 34);
   term.resize(47, 40);
+  term.reset();
   const mobile = await draw(47, 40);
   expect(mobile.split("\n")[0]).toContain("/swarm");
-  expect(mobile).toContain("original basket.");
+  expect(mobile.replace(/[│\s]+/gu, " ")).toContain("original basket.");
+  expect(mobile).not.toContain("No tasks yet.");
   expect(mobile).not.toMatch(/q quit|m chat/i);
   const help = await (await frame({ key: "?" })).json();
   expect(help.terminal).not.toContain("Write as");
