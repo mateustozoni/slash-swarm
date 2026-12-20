@@ -9,7 +9,9 @@ import {
   transition,
 } from "./domain.js";
 import type { Swarm } from "./swarm.js";
+import { model as modelSchema } from "./tools/schema.js";
 import { createTask } from "./tools/tasks.js";
+import { checkModel } from "./tools/team.js";
 import type { Job, Persona, State, T3Config, Task } from "./types.js";
 
 export interface Assignment {
@@ -37,6 +39,7 @@ export function beginGoal(store: Swarm, goal: string, t3?: T3Config) {
     if (s.jobs.length) throw new Error("Settle existing assignments before starting a new goal.");
     s.t3 = t3 ? { ...t3, used: 0 } : undefined;
     const lead = coordinator(s);
+    if (t3?.coordinatorModel) lead.model = checkModel(s, modelSchema.parse(t3.coordinatorModel));
     const root = createTask(context(store, s, lead, now), {
       title: goal.trim().slice(0, 150),
       description: goal,

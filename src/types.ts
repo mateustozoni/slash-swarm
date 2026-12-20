@@ -115,6 +115,7 @@ export interface Review {
 }
 export type JobKind = "task" | "help" | "review" | "plan" | "synthesis";
 export interface T3Config {
+  coordinatorModel?: string;
   provider: string;
   tier?: string;
   effort?: string;

@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,6 +15,7 @@ import type { T3Config } from "./types.js";
 
 const entry = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
 interface Params {
+  model?: string;
   sandbox: T3Config["sandbox"];
   provider?: string;
   tier?: string;
@@ -37,8 +39,8 @@ function quote(s: string) {
 export function viewerCommand(home: string, platform = process.platform) {
   const args = [entry, "board", "--home", home];
   if (platform === "darwin") {
-    const path = join(home, "Swarm.command");
-    const script = `#!/bin/sh\nexec ${[process.execPath, ...args].map(quote).join(" ")}\n`;
+    const path = join(home, `Swarm-${randomUUID()}.command`);
+    const script = `#!/bin/sh\n/bin/rm -f -- "$0"\nexec ${[process.execPath, ...args].map(quote).join(" ")}\n`;
     return { bin: "/usr/bin/open", args: ["-a", "Terminal", path], mac: { path, script } };
   }
   return {
@@ -49,20 +51,17 @@ export function viewerCommand(home: string, platform = process.platform) {
 export async function openViewer(home: string) {
   const cmd = viewerCommand(home);
   if (cmd.mac) {
-    const { path, script } = cmd.mac;
-    try {
-      writeFileSync(path, script, { flag: "wx", mode: 0o700 });
-    } catch (error) {
-      if (
-        (error as NodeJS.ErrnoException).code !== "EEXIST" ||
-        readFileSync(path, "utf8") !== script
-      )
-        throw error;
-    }
+    writeFileSync(cmd.mac.path, cmd.mac.script, { flag: "wx", mode: 0o700 });
   }
   await new Promise<void>((ok, fail) => {
     const child = spawn(cmd.bin, cmd.args, { detached: true, stdio: "ignore" });
     child.once("error", fail);
+    if (cmd.mac) {
+      child.once("exit", (code) =>
+        code === 0 ? ok() : fail(new Error("Terminal refused to open")),
+      );
+      return;
+    }
     child.once("spawn", () => {
       child.unref();
       ok();
@@ -130,6 +129,7 @@ export async function t3Command(s: Swarm, home: string, args: string[], params: 
         ? t3Resume(s)
         : t3Start(s, readResult(args.slice(1).join(" ")) ?? "", {
             provider: params.provider ?? "codex",
+            coordinatorModel: params.model,
             tier: params.tier,
             effort: params.effort,
             sandbox: params.sandbox,
