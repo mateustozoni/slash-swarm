@@ -98,3 +98,27 @@ it("presents the same TUI live, permits navigation only and loses access on seat
   s.call(lead, "team_replace", { agent: lead.id, replacement: "next", model: "fast" });
   expect((await frame()).status).toBe(403);
 });
+
+it("keeps small-screen chat readable through live resizing and hides unavailable input controls", async () => {
+  const { s, frame } = await open();
+  s.call(tester, "chat_send", {
+    text: "Design and tests can run together. The final check must preserve the original basket.",
+  });
+  const term = new xterm.Terminal({ cols: 132, rows: 34, allowProposedApi: true });
+  const draw = async (cols: number, rows: number) => {
+    const f = await (await frame({ cols, rows, key: "3" })).json();
+    await new Promise<void>((done) => term.write(f.terminal, done));
+    return Array.from({ length: rows }, (_, idx) =>
+      term.buffer.active.getLine(idx)?.translateToString(true),
+    ).join("\n");
+  };
+  await draw(132, 34);
+  term.resize(47, 40);
+  const mobile = await draw(47, 40);
+  expect(mobile.split("\n")[0]).toContain("/swarm");
+  expect(mobile).toContain("original basket.");
+  expect(mobile).not.toMatch(/q quit|m chat/i);
+  const help = await (await frame({ key: "?" })).json();
+  expect(help.terminal).not.toContain("Write as");
+  term.dispose();
+});
