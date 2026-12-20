@@ -20,7 +20,7 @@ npm install -g https://github.com/mateustozoni/slash-swarm/releases/download/v0.
 swarm demo
 ```
 
-A demo usa processos MCP reais e decisões roteirizadas. Veja um crítico encontrar uma cobrança duplicada e outro conferir a correção. Pressione **Enter** para inspecionar uma tarefa e **q** para sair.
+A demo usa processos MCP reais e decisões roteirizadas. Veja um crítico detectar duas tentativas de pagamento e outro conferir a correção. Pressione **Enter** para inspecionar uma tarefa e **q** para sair.
 
 ## Use no T3 Code com Codex
 

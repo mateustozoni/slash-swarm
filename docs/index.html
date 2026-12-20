@@ -59,7 +59,7 @@
           </div>
         </div>
         <div class="hero__window" data-fx="gradient-mesh" data-fx-seed="31" data-fx-params='{"speed":0.035,"lines":8,"tint":0.9,"warp":0.44}'>
-          <div class="ly-piece app-frame shell" lang="en" role="img" aria-label="Slash Swarm checkout demo. Two tasks complete, the fix under independent review.">
+          <div class="ly-piece app-frame ui ui-terminal" lang="en" role="img" aria-label="Slash Swarm checkout demo. Two tasks complete, the fix under independent review.">
             <div class="titlebar"><i></i><i></i><i></i><span>swarm demo</span><span class="desktop">checkout</span></div>
             <div class="terminal">
               <div class="term-top"><strong>/swarm</strong><span>Offline · Checkout</span><span class="green">● 1 running</span></div>
@@ -99,7 +99,7 @@
     <section id="demo" class="section" aria-labelledby="demo-title">
       <div class="wrap">
         <div class="section-head">
-          <h2 id="demo-title" data-en="A checkout fix in four steps">Uma correção em quatro etapas</h2>
+          <h2 id="demo-title" data-en="A checkout fix in four steps">Demo em 4 etapas</h2>
           <p data-en="Select a step in the demo to follow the team’s work.">Selecione uma etapa da demo para acompanhar o trabalho da equipe.</p>
         </div>
         <div class="walkthrough grid">
@@ -110,7 +110,7 @@
             <button class="step" type="button" data-step="3" aria-pressed="false"><span>04</span><span data-en="Verify the fix">Validar a correção</span><span aria-hidden="true">↗</span></button>
             <a class="link shot" href="terminal.png" data-en="See the full terminal">Ver o terminal completo</a>
           </fieldset>
-          <div class="story span-6 start-7" aria-live="polite" aria-atomic="true">
+          <div class="ui ui-chat span-6 start-7" aria-live="polite" aria-atomic="true">
             <div class="story-line"><span>#squad</span><span id="stage">01 / 04</span></div>
             <div class="entry"><div><i></i><b id="sender-a">coordinator</b></div><p id="message-a" data-en="Keep the cart intact after a decline. The flow and tests can start together.">Preservem o carrinho se o cartão falhar. Fluxo e testes podem começar juntos.</p></div>
             <div class="entry"><div><i></i><b id="sender-b">flow-designer</b></div><p id="message-b" data-en="Return to the payment step. Keep the cart and the shipping address.">Volte ao pagamento com os itens e o endereço de entrega intactos.</p></div>
@@ -119,13 +119,13 @@
         </div>
       </div>
     </section>
-    <section id="instalar" class="section ground-inverse" data-moment="line-carries-colour" aria-labelledby="install-title">
+    <section id="instalar" class="section ground-inverse" data-moment="line-carries-colour" data-moment-opts='{"start":0.1}' aria-labelledby="install-title">
       <div class="wrap">
-        <div class="section-head">
-          <h2 id="install-title" data-en="Run the local demo">Demonstração local</h2>
+        <div class="section-head" data-moment-block>
+          <h2 id="install-title" data-en="Install Slash Swarm">Instalação do Slash Swarm</h2>
           <p data-en="You need Node.js 24.14 or later and npm. The demo runs real MCP processes with scripted decisions. It uses no model credits.">Com Node.js 24.14+ e npm, rode processos MCP reais com decisões roteirizadas, sem gastar créditos de modelos.</p>
         </div>
-        <div class="command-surface">
+        <div class="ui ui-commands">
           <div class="codebar"><span><span data-en="Install the preview">Instalar a prévia</span></span><button type="button" class="copy" data-copy="install">Copiar</button></div>
           <pre><code id="install">npm install -g https://github.com/mateustozoni/slash-swarm/releases/download/v0.1.0-research-preview.1/slash-swarm-0.1.0-research-preview.1.tgz</code></pre>
           <div class="codebar"><span><span data-en="Start the demo">Rodar a demo</span></span><button type="button" class="copy" data-copy="run">Copiar</button></div>
@@ -135,14 +135,14 @@
         <a class="link guide" href="https://github.com/mateustozoni/slash-swarm#use-no-t3-code-com-codex" data-en="Read the setup guide">Ver o guia de instalação</a>
       </div>
     </section>
-    <section class="section" id="duvidas" aria-labelledby="faq-title">
+    <section class="section faq" id="duvidas" aria-labelledby="faq-title">
       <div class="wrap">
-        <h2 id="faq-title" data-en="Before your first run">Antes de começar</h2>
+        <h2 id="faq-title" data-en="Agent FAQ">Dúvidas sobre os agentes</h2>
         <dl class="answers">
-          <div><dt data-en="Which agents join a squad?">Quem faz parte da equipe?</dt><dd data-en="The coordinator picks models, the flow designer maps the change, and the test builder checks it. Add specialists or ask a fresh critic for a verdict on one revision.">O coordenador escolhe os modelos. Um agente desenha o fluxo e outro cria testes. Você pode chamar especialistas ou um crítico independente.</dd></div>
-          <div><dt data-en="Where do messages go?">Onde ficam as conversas?</dt><dd data-en="Each project keeps a local SQLite database. MCP limits DMs and group messages to members. Anyone with direct access to the database can read it.">Cada projeto tem um banco SQLite local. O MCP restringe as DMs e os grupos aos participantes. Quem acessa o banco diretamente pode ler o conteúdo.</dd></div>
-          <div><dt data-en="What does a run cost?">Quanto custa uma execução?</dt><dd data-en="Live runs use your provider account. Each task logs time and any reported tokens or cost. Missing values stay unknown.">Agentes reais usam sua conta no provedor. Cada tarefa registra o tempo e, quando informados, os tokens e o custo.</dd></div>
-          <div><dt data-en="What does Docker isolate?">O que o Docker isola?</dt><dd data-en="Only scripts requested through sandbox_exec. Containers were tested locally. The Docker microVM path still needs a live verification after sbx login.">O Docker isola os scripts enviados pelo agente. Testamos os contêineres. A microVM ainda precisa de validação.</dd></div>
+          <div><dt><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20v-1.7q0-4.3 6.5-4.3t6.5 4.3V20M15 5q5 .5 3.5 4.6Q17.7 11 16 11m2 3q4 1 4 4.5V20"/></svg><span data-en="Which agents join a squad?">Quem faz parte da equipe?</span></dt><dd data-en="The coordinator picks models, the flow designer maps the change, and the test builder checks it. Add specialists or ask a fresh critic for a verdict on one revision.">O coordenador escolhe os modelos. Um agente desenha o fluxo e outro cria testes. Você pode chamar especialistas ou um crítico independente.</dd></div>
+          <div><dt><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/></svg><span data-en="Where do messages go?">Onde ficam as mensagens?</span></dt><dd data-en="Each project keeps a local SQLite database. MCP limits DMs and group messages to members. Anyone with direct access to the database can read it.">Cada projeto tem um banco SQLite local. O MCP restringe as DMs e os grupos aos participantes. Quem acessa o banco diretamente pode ler o conteúdo.</dd></div>
+          <div><dt><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></svg><span data-en="What does a run cost?">Quanto custa uma execução?</span></dt><dd data-en="Live runs use your provider account. Each task logs time and any reported tokens or cost. Missing values stay unknown.">Agentes reais usam sua conta no provedor. Cada tarefa registra o tempo e, quando informados, os tokens e o custo.</dd></div>
+          <div><dt><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5"/></svg><span data-en="What does Docker isolate?">O que o Docker isola?</span></dt><dd data-en="Only scripts requested through sandbox_exec. Containers were tested locally. The Docker microVM path still needs a live verification after sbx login.">O Docker isola os scripts enviados pelo agente. Testamos os contêineres. A microVM ainda precisa de validação.</dd></div>
         </dl>
       </div>
     </section>

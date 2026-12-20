@@ -19,7 +19,7 @@
   --p-muted: #58665f;
   --p-accent: #116b41;
   --p-accent-ink: #f6f8f5;
-  --p-action: #14643e;
+  --p-action: #137948;
   --p-action-ink: #fff;
   --p-inv-bg: #10251f;
   --p-inv-surface: #192f2a;
@@ -27,8 +27,8 @@
   --p-inv-muted: #bed1c9;
   --p-inv-accent: #85efb4;
   --p-inv-accent-ink: #10251f;
-  --p-inv-action: #91edb4;
-  --p-inv-action-ink: #10251f;
+  --p-inv-action: #137948;
+  --p-inv-action-ink: #ffffff;
   --font-display: "Host Grotesk", system-ui, sans-serif;
   --font-text: "Host Grotesk", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
@@ -89,7 +89,7 @@
 .hero .hero__window > .app-frame {
   width: min(950px, calc(100% - 112px));
 }
-.shell {
+.ui-terminal {
   background: #0b1216;
   color: #ecf6f5;
   overflow: hidden;
@@ -158,7 +158,7 @@
   margin-top: 6px;
 }
 .track {
-  margin: 6px 0 22px;
+  margin: 6px 0 12px;
 }
 .track i {
   width: 38%;
@@ -168,22 +168,20 @@
 .panes {
   display: grid;
   grid-template-columns: 1fr 2fr;
-  gap: 20px 14px;
+  gap: 12px 14px;
 }
 .pane {
   border: 1px solid #53646a;
   position: relative;
-  padding: 12px 16px 8px;
+  padding: 8px 16px;
   border-radius: 7px;
   min-width: 0;
 }
 .pane > span {
   font-weight: 500;
-  position: absolute;
-  left: 10px;
-  top: -12px;
-  background: #0b1216;
-  padding: 0 8px;
+  display: block;
+  margin: 0 0 5px;
+  color: #bfd3d9;
 }
 .pane div {
   min-height: 24px;
@@ -262,7 +260,7 @@
   transition: color 0.2s;
 }
 .step span:where(:first-child),
-.story b,
+.ui-chat b,
 .outcome,
 .story-line,
 .codebar {
@@ -297,7 +295,7 @@
 .shot {
   margin-top: 24px;
 }
-.story {
+.ui-chat {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -360,11 +358,9 @@
 #instalar {
   --p-accent: #85efb4;
 }
-.command-surface {
-  padding: 24px 32px;
-  background: #071914;
-  border-radius: var(--r-lg);
-  border: 1px solid #3a594f;
+.ui-commands {
+  padding-block: 24px;
+  border-block: 1px solid #496b5d;
 }
 .codebar {
   color: #bdd4ca;
@@ -393,18 +389,18 @@
 .copy:active {
   transform: translateY(1px);
 }
-.command-surface pre {
+.ui-commands pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   margin: 16px 0;
   color: #97edbe;
   line-height: 1.6;
 }
-.command-surface pre:first-of-type {
+.ui-commands pre:first-of-type {
   padding-bottom: 24px;
   border-bottom: 1px solid #30493e;
 }
-.command-surface code {
+.ui-commands code {
   font: 400 16px / 1.6 var(--font-mono);
 }
 .next-step {
@@ -419,17 +415,22 @@
 }
 .answers > div {
   display: grid;
-  grid-template-columns: 5fr 6fr;
-  column-gap: calc(100% / 12 + 24px);
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 24px;
   border-top: 1px solid #c4d0c8;
   padding-block: 27px;
   align-items: start;
 }
 .answers dt {
+  display: flex;
+  gap: 14px;
+  align-items: baseline;
+  grid-column: 1 / span 5;
   font: 500 clamp(21px, 2.2vw, 28px) / 1.25 var(--font-display);
   letter-spacing: -0.035em;
 }
 .answers dd {
+  grid-column: 7 / -1;
   font-size: 18px;
   line-height: 1.52;
   margin: 0;
@@ -479,13 +480,13 @@
 }
 @media (max-width: 1023px) {
   .steps-list,
-  .story {
+  .ui-chat {
     grid-column: 1 / -1;
   }
   .step {
     min-height: 63px;
   }
-  .story {
+  .ui-chat {
     min-height: 320px;
     gap: 20px;
   }
@@ -504,9 +505,7 @@
   .walkthrough {
     row-gap: 24px;
   }
-  .answers > div {
-    column-gap: 32px;
-  }
+
   .terminal {
     padding: 16px;
   }
@@ -519,7 +518,7 @@
   .pane div {
     gap: 10px;
   }
-  .shell {
+  .ui-terminal {
     font-size: 13px;
   }
 }
@@ -586,7 +585,7 @@
   .current:last-child {
     padding-left: 29px;
   }
-  .story {
+  .ui-chat {
     padding: 20px;
     min-height: 280px;
     gap: 16px;
@@ -608,7 +607,7 @@
     font-size: 16px;
     margin-top: 4px;
   }
-  .story b,
+  .ui-chat b,
   .outcome,
   .story-line,
   .codebar {
@@ -617,13 +616,13 @@
   .outcome {
     padding-top: 10px;
   }
-  .command-surface {
-    padding: 14px 16px;
+  .ui-commands {
+    padding-block: 14px;
   }
-  .command-surface pre {
+  .ui-commands pre {
     margin: 10px 0;
   }
-  .command-surface code {
+  .ui-commands code {
     font-size: 14px;
   }
   .codebar span span {
@@ -707,7 +706,7 @@
   #demo .section-head {
     margin-bottom: 24px;
   }
-  #demo .story {
+  #demo .ui-chat {
     gap: 12px;
     min-height: 260px;
   }
@@ -719,7 +718,7 @@
   }
 }
 @media (min-width: 1024px) and (max-height: 800px) {
-  #instalar .command-surface {
+  #instalar .ui-commands {
     padding-block: 16px;
   }
   #instalar .next-step {
@@ -734,4 +733,61 @@
   .answers {
     margin-top: 32px;
   }
+}
+
+@media (min-width: 741px) and (max-width: 1023px) {
+  .closing__links > .grid > .footer__identity {
+    grid-column: 1 / span 6;
+  }
+  .closing__links > .grid > .footer__col {
+    grid-column: auto / span 3;
+  }
+}
+@media (min-width: 1024px) and (max-height: 800px) {
+  .terminal {
+    padding: 12px 20px 32px;
+  }
+  .titlebar {
+    padding-block: 8px;
+  }
+  .hero .hero__window > .app-frame {
+    top: 20px;
+  }
+}
+@media (max-width: 639px) {
+  .faq .answers > div {
+    padding-block: 10px;
+  }
+  .guide {
+    display: flex;
+    width: 100%;
+  }
+}
+.answers dt svg {
+  flex: none;
+  align-self: flex-start;
+  margin-top: 3px;
+  color: var(--p-accent);
+}
+@media (max-width: 740px) {
+  .answers dt {
+    gap: 10px;
+  }
+  .answers dt svg {
+    margin-top: 0;
+  }
+  .answers dd {
+    font-size: 16px;
+  }
+}
+
+/* Keep the setup instructions legible at any scroll position.
+   The moving cover still reveals the section, with text at full contrast. */
+#instalar.mo-lc .section-head {
+  /* biome-ignore lint/complexity/noImportantStyles: The transition writes an inline opacity as it scrolls. Preserve text contrast. */
+  opacity: 1 !important;
+}
+.answers dt svg {
+  order: 2;
+  margin-inline-start: auto;
 }

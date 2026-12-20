@@ -52,7 +52,7 @@ const chapters = [
   [
     "critic-1",
     "river",
-    "review.failed",
+    "review.submitted",
     pick("Correção solicitada", "Changes requested"),
     pick(
       "Dois toques rápidos criam duas tentativas de pagamento.",
@@ -66,7 +66,7 @@ const chapters = [
   [
     "river",
     "critic-2",
-    "review.passed",
+    "review.submitted",
     pick("Revisão aprovada", "Review passed"),
     pick(
       "A proteção está pronta. Preciso de uma nova revisão.",
