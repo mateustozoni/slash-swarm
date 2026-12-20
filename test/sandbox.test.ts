@@ -211,3 +211,32 @@ it("advertises execution only to enabled MCP sessions and records setup failure"
     backend: "sbx",
   });
 });
+
+it("recovers reservations after a hard stop and preserves the unconfirmed guest name for inspection", async () => {
+  const { s, dir, advance } = fixture();
+  s.call(lead, "task_create", { title: "Tests", assignee: tester.id });
+  s.transaction(true, (state, now) =>
+    state.sandboxes.push({
+      name: "slash-swarm-interrupted",
+      agent: tester.id,
+      task: 1,
+      startedAt: now,
+      backend: "sbx",
+    }),
+  );
+  advance(301000);
+  const { executable } = fake(dir, echo);
+  const next = await sandboxExec(
+    s,
+    tester,
+    { backend: "container", executable },
+    { task: 1, script: "echo ok" },
+  );
+  expect(next.exitCode).toBe(0);
+  expect(s.snapshot(lead).sandboxes).toHaveLength(0);
+  expect(s.call(lead, "task_detail", { task: 1 }).logs[0]).toMatchObject({
+    source: "sandbox",
+    key: "slash-swarm-interrupted",
+    details: { outcome: "interrupted", cleanup: "unconfirmed" },
+  });
+});

@@ -115,3 +115,45 @@ it("preserves critic evidence after the original owner retires", () => {
     tasks: [{ assignee: lead.id, status: "todo" }],
   });
 });
+
+it("reopens the current goal on independent review and closes it only after a new synthesis", async () => {
+  const { s, staff } = fixture();
+  staff();
+  const { drain } = await import("../src/runner.js");
+  beginGoal(s, "First goal");
+  const worker = async ({ job, key }: import("../src/queue.js").Assignment) => {
+    const a = s.login(key);
+    if (job.kind === "plan") s.call(a, "task_create", { title: "Flow", assignee: designer.id });
+    if (job.kind === "task")
+      s.call(a, "task_update", { task: job.task, revision: 2, status: "done" });
+    if (job.kind === "review")
+      s.call(a, "review_submit", {
+        review: job.ref,
+        verdict: "pass",
+        evidence: "Checked current revision",
+      });
+    return { text: "Summary" };
+  };
+  await drain(s, worker);
+  expect(s.snapshot(lead).tasks[0]?.status).toBe("done");
+  s.call(tester, "review_request", { task: 2, brief: "Check delivery" });
+  expect(s.snapshot(lead).tasks[0]?.status).toBe("review");
+  expect((await drain(s, worker)).runs).toBe(2);
+  expect(s.snapshot(lead).tasks[0]?.status).toBe("done");
+  s.call(lead, "task_create", { title: "More tests", assignee: tester.id });
+  expect(s.snapshot(lead).tasks[0]?.status).toBe("review");
+  await drain(s, worker);
+  beginGoal(s, "Second goal");
+  expect(s.snapshot(lead).tasks[0]?.status).toBe("done");
+});
+it("interprets 100 percent as completion and rejects contradictions instead of resetting to zero", () => {
+  const { s } = fixture();
+  s.call(lead, "task_create", { title: "Spec" });
+  expect(() =>
+    s.call(lead, "task_update", { task: 1, revision: 1, progress: 100, status: "blocked" }),
+  ).toThrow(/100/);
+  expect(s.call(lead, "task_update", { task: 1, revision: 1, progress: 100 })).toMatchObject({
+    progress: 100,
+    status: "done",
+  });
+});
