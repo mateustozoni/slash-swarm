@@ -14,7 +14,8 @@
     "docs",
     "CLAUDE.md",
     ".claude/commands/swarm.md",
-    "assets"
+    "assets",
+    "viewer"
   ],
   "engines": {
     "node": ">=24.14.0"

@@ -42,6 +42,7 @@ const help = `/swarm  ·  local agent squads
   swarm run "goal" [--model M]    Start a coordinator and follow the squad live
   swarm resume                    Resume an unfinished goal
   swarm work                      Drain queued assignments without a new goal
+  swarm web [--port 4391]         Serve read-only TUI on loopback for T3 remote preview
   swarm board [--key-file PATH]   Observe the board as a member
   swarm key MEMBER --out PATH     Issue a private MCP key to a new file
   swarm mcp --key-file PATH       Serve MCP over stdio (or use SWARM_KEY)
@@ -89,6 +90,7 @@ function parse(args: string[]) {
       write: { type: "boolean" },
       sandbox: { type: "string" },
       open: { type: "boolean" },
+      port: { type: "string" },
       provider: { type: "string" },
       tier: { type: "string" },
       effort: { type: "string" },
@@ -108,6 +110,7 @@ function parse(args: string[]) {
     "resume",
     "work",
     "board",
+    "web",
     "key",
     "mcp",
     "shell",
@@ -215,6 +218,27 @@ async function session(s: Swarm, home: string, v: Options) {
   }
   const fixed = key === undefined ? undefined : s.login(key);
   const identity = () => fixed ?? s.transaction(false, (s) => ({ id: coordinator(s).id }));
+  if (v.action === "web") {
+    const { webDashboard } = await import("./web.js");
+    const port = Number(v.port ?? 4391);
+    if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error("Invalid port");
+    const session = await webDashboard(s, identity(), port);
+    console.log(
+      "Local, read-only · open in the T3 browser. Keep the link private. Ctrl+C stops sharing.",
+    );
+    console.log(session.url);
+    await new Promise<void>((done) => {
+      const stop = () => {
+        process.off("SIGTERM", stop);
+        process.off("SIGINT", stop);
+        done();
+      };
+      process.once("SIGINT", stop);
+      process.once("SIGTERM", stop);
+    });
+    await session.close();
+    return;
+  }
   const read = () => (ready ? readFeed(s, identity(), ui) : preview(name, models));
   const worker = demo
     ? demoWorker(home, 950 * (interactive ? 1 : 0))

@@ -168,7 +168,7 @@ function panelData(f: Feed, ui: Dashboard, p: Panel, w: number, h: number) {
     const empty = [
       "Waiting for workers…",
       ui.observer ? "No tasks yet." : "Press n to start a goal.",
-      "No messages yet. Press m to write.",
+      ui.readOnly ? "No messages yet." : "No messages yet. Press m to write.",
       "No activity yet.",
     ];
     lines.push({ row: [[`  ${empty[p]}`, "quiet"]], focus: false });
@@ -436,11 +436,12 @@ function footer(f: Feed, ui: Dashboard, w: number, color: boolean) {
   else
     row = [
       [" Tab", "highlight"],
-      " focus   ↑↓ select   ↵ open   c channel   m chat   ",
+      " focus   ↑↓ select   ↵ open   c channel   ",
+      ui.readOnly ? "" : "m chat   ",
       ...(w >= 98 ? ["g goal   "] : []),
       ...(w >= 110 && !ui.demo && !ui.observer ? ["n new   r resume   "] : []),
       ["?", "highlight"],
-      " keys   q quit",
+      ui.readOnly ? " keys   Esc back" : " keys   q quit",
     ];
   return paint(row, w, color);
 }

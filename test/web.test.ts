@@ -20,7 +20,7 @@ async function open() {
     origin: url.origin,
   };
   async function frame(data: Record<string, unknown> = {}) {
-    return fetch(url.origin + "/frame", {
+    return fetch(`${url.origin}/frame`, {
       method: "POST",
       headers,
       body: JSON.stringify({ cols: 100, rows: 25, ...data }),
@@ -44,16 +44,16 @@ it("listens only on loopback and serves local assets without exposing a token or
     expect(res.status).toBe(200);
     expect((await res.text()).length).toBeGreaterThan(200);
   }
-  expect((await fetch(url.origin + "/frame", { method: "POST" })).status).toBe(401);
+  expect((await fetch(`${url.origin}/frame`, { method: "POST" })).status).toBe(401);
   expect(
     (
-      await fetch(url.origin + "/frame", {
+      await fetch(`${url.origin}/frame`, {
         method: "POST",
         headers: { ...headers, origin: "https://untrusted.invalid" },
       })
     ).status,
   ).toBe(403);
-  expect((await fetch(url.origin + "/swarm.sqlite")).status).toBe(404);
+  expect((await fetch(`${url.origin}/swarm.sqlite`)).status).toBe(404);
   const wrongHost = await new Promise((resolve) => {
     request(url, { headers: { host: "unrelated.example" } }, (res) => {
       res.resume();

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="/xterm.css">
+    <link rel="stylesheet" href="/viewer.css">
+    <title>/swarm · Monitor</title>
+  </head>
+  <body>
+    <header>
+      <strong><b>/</b>swarm</strong>
+      <span class="scope">Somente leitura</span>
+      <span id="status" role="status">Aguardando acesso</span>
+    </header>
+    <main>
+      <form id="unlock">
+        <h1>Acompanhar a equipe</h1>
+        <p>Cole o link da sessão exibido no terminal do T3 Code.</p>
+        <label for="code">Link ou código de acesso</label>
+        <div class="entry">
+          <input id="code" type="password" autocomplete="off" spellcheck="false" required>
+          <button type="submit">Abrir painel</button>
+        </div>
+      </form>
+      <section hidden id="screen" aria-label="Terminal do swarm"></section>
+    </main>
+    <nav hidden aria-label="Navegar no painel">
+      <div class="tabs">
+        <button type="button" data-key="1">Equipe</button>
+        <button type="button" data-key="2">Tarefas</button>
+        <button type="button" data-key="3">Chat</button>
+        <button type="button" data-key="4">Atividade</button>
+      </div>
+      <div class="controls">
+        <button type="button" data-key="up" aria-label="Anterior">↑</button>
+        <button type="button" data-key="down" aria-label="Próximo">↓</button>
+        <button type="button" data-key="return">Detalhes</button>
+        <button type="button" data-key="c">Canal</button>
+        <button type="button" data-key="g">Objetivo</button>
+        <button type="button" data-key="escape">Voltar</button>
+      </div>
+    </nav>
+    <script type="module" src="/viewer.js"></script>
+  </body>
+</html>

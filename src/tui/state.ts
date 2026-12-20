@@ -51,6 +51,7 @@ export class Dashboard {
   confirming = false;
   demo = false;
   observer = false;
+  readOnly = false;
   key(key: string, f: Feed): Action | undefined {
     if (key === "interrupt") return { kind: "quit" };
     this.note = "";
@@ -139,7 +140,7 @@ export class Dashboard {
       this.positions[2] = 0;
       this.channel = (this.channel + 1) % f.board.channels.length;
     }
-    if (key === "m") {
+    if (key === "m" && !this.readOnly) {
       this.input = "message";
       this.destination = { author: f.board.self, channel: f.channel.id };
     }

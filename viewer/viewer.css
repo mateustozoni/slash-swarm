@@ -1,0 +1,162 @@
+:root {
+  color-scheme: dark;
+  --mint: #7de7c2;
+  --base: #0a1015;
+  --border: #27333d;
+  --gray: #a5b5c3;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  color: #edf4f8;
+  background: var(--base);
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none;
+}
+body {
+  height: 100dvh;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+header,
+nav,
+nav div,
+.entry {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+header,
+nav {
+  padding: 12px 20px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+header {
+  border-bottom: 1px solid var(--border);
+  color: var(--gray);
+  font-size: 13px;
+  gap: 14px;
+}
+strong {
+  font:
+    700 20px ui-monospace,
+    monospace;
+  letter-spacing: -1px;
+  color: #edf4f8;
+}
+b,
+#status[data-live] {
+  color: var(--mint);
+}
+#status {
+  margin-left: auto;
+}
+#status[data-live]::before {
+  content: "●";
+  margin-right: 0.55rem;
+}
+main {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  padding: 16px;
+}
+form {
+  place-self: center;
+  max-width: 420px;
+  width: 100%;
+  padding: 12px;
+}
+h1 {
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.14;
+  letter-spacing: -0.03em;
+  margin: 0 0 0.6em;
+}
+p,
+label {
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--gray);
+  margin: 0 0 1.8rem;
+}
+label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 0.45rem;
+  color: inherit;
+}
+button,
+input {
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: #111c24;
+  color: inherit;
+  font: 500 14px system-ui;
+  padding: 8px 14px;
+  min-height: 39px;
+}
+input {
+  min-width: 0;
+  flex: 1;
+  font-family: ui-monospace, monospace;
+}
+button {
+  cursor: pointer;
+  white-space: nowrap;
+}
+button:hover {
+  background: #1c2d39;
+}
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
+button[aria-pressed="true"],
+button[type="submit"] {
+  background: var(--mint);
+  border-color: var(--mint);
+  color: var(--base);
+  font-weight: 650;
+}
+nav {
+  border-top: 1px solid var(--border);
+  gap: 8px;
+  background: #0c141a;
+}
+#screen {
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+@media (max-width: 800px) {
+  header,
+  nav {
+    padding: 9px 10px;
+  }
+  .scope {
+    display: none;
+  }
+  main {
+    padding: 8px 5px;
+  }
+  nav div {
+    flex: 1 0 100%;
+    gap: 4px;
+  }
+  nav button {
+    font-size: 12px;
+    padding: 5px;
+    min-height: 36px;
+    flex: 1;
+  }
+}
