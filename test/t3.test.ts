@@ -168,3 +168,99 @@ it("drives a full T3 handoff via the CLI and a fresh stdio server process", asyn
   cmd("finish", String(final.local.run), "--result", "Reviewed");
   expect(call("board", {}).tasks[0]).toMatchObject({ status: "done", result: "Reviewed" });
 }, 15000);
+
+it("keeps assignment binding out of T3 task ids, records actual provider timing and never invents tokens", async () => {
+  const { s } = start();
+  const batch = t3Next(s);
+  const child = batch.children[0]!;
+  expect(child.delegate.clientRequestId).not.toBe(child.assignment);
+  t3Bind(s, child.run, "native-" + child.delegate.clientRequestId);
+  const { t3Command } = await import("../src/t3-command.js");
+  const opts = { sandbox: "off" as const };
+  const call = (...args: string[]) => t3Command(s, "/unused", args, opts);
+  expect(await call("call", "board")).toMatchObject({ self: "coordinator" });
+  await expect(call("call", "task_update", "{}")).rejects.toThrow();
+  await expect(call("bad")).rejects.toThrow();
+  await expect(
+    t3Command(s, "/unused", ["finish", String(child.run)], {
+      ...opts,
+      "started-at": "bad",
+      "completed-at": "bad",
+    }),
+  ).rejects.toThrow();
+  s.call(designer, "task_update", { task: 2, revision: 2, status: "done" });
+  const finished = await t3Command(s, "/unused", ["finish", String(child.run)], {
+    ...opts,
+    result: "done",
+    "started-at": "2026-12-19T23:58:01.295Z",
+    "completed-at": "2026-12-19T23:58:29.715Z",
+    "executed-model": "planner",
+    "cost-usd": "0.002",
+  });
+  expect(finished).toMatchObject({ success: true });
+  expect(s.call(lead, "task_detail", { task: 2 }).task.usage).toMatchObject({
+    durationMs: 28420,
+    costUsd: 0.002,
+    inputTokens: null,
+  });
+  expect(s.call(lead, "task_detail", { task: 2 }).logs[0]?.details).toMatchObject({
+    executedModel: "planner",
+    runtime: "t3",
+  });
+});
+
+it("offers new assignments for T3 recovery and safely quotes external viewer paths", async () => {
+  const { s, dir } = fixture();
+  const { t3Command, viewerCommand } = await import("../src/t3-command.js");
+  const opts = {
+    provider: "codex",
+    sandbox: "sbx" as const,
+    limit: "3",
+    parallel: "2",
+    effort: "medium",
+  };
+  const start = await t3Command(s, dir, ["start", "test native"], opts);
+  expect(start).toMatchObject({
+    local: { kind: "plan" },
+    mcp: { args: expect.arrayContaining(["sbx"]) },
+  });
+  expect(await t3Command(s, dir, ["finish", "1"], { ...opts, error: "paused" })).toMatchObject({
+    success: false,
+  });
+  expect(await t3Command(s, dir, ["resume"], opts)).toMatchObject({ local: { kind: "plan" } });
+  await t3Command(
+    s,
+    dir,
+    [
+      "call",
+      "team_models",
+      JSON.stringify({
+        members: [
+          { agent: tester.id, model: "fast" },
+          { agent: designer.id, model: "fast" },
+        ],
+      }),
+    ],
+    opts,
+  );
+  await t3Command(
+    s,
+    dir,
+    ["call", "task_create", JSON.stringify({ title: "Test", assignee: tester.id })],
+    opts,
+  );
+  await t3Command(s, dir, ["finish", "2"], { ...opts, result: "plan" });
+  expect(await t3Command(s, dir, ["next"], opts)).toMatchObject({
+    children: [{ agent: tester.id }],
+  });
+  expect(await t3Command(s, dir, ["bind", "3"], { ...opts, "task-id": "test-1" })).toMatchObject({
+    linked: true,
+  });
+  await expect(
+    t3Command(s, dir, ["bind", "3"], { ...opts, "task-id": "test-2" }),
+  ).rejects.toThrow();
+  const path = "/tmp/it's a project";
+  expect(viewerCommand(path, "darwin").mac?.script).toContain("it'\\''s a project");
+  expect(viewerCommand(path, "linux").args).toContain(path);
+  expect(viewerCommand(path, "win32").bin).toBe("wt.exe");
+});
