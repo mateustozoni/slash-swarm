@@ -1,0 +1,26 @@
+{
+  "$schema": "https://t3.codes/schema/t3.json",
+  "iconPath": "assets/icon.svg",
+  "scripts": [
+    {
+      "name": "Swarm · terminal",
+      "command": "node dist/cli.js board",
+      "icon": "play",
+      "stopOnSettle": true
+    },
+    {
+      "name": "Swarm · web",
+      "command": "node dist/cli.js web --port 4391",
+      "icon": "play",
+      "previewUrl": "http://127.0.0.1:4391/",
+      "autoOpenPreview": true,
+      "stopOnSettle": true
+    },
+    {
+      "name": "Swarm · demo",
+      "command": "node dist/cli.js demo",
+      "icon": "test",
+      "stopOnSettle": true
+    }
+  ]
+}
