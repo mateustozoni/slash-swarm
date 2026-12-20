@@ -1,3 +1,4 @@
+import { createRequire } from "node:module";
 import { setTimeout as delay } from "node:timers/promises";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
@@ -11,6 +12,7 @@ import { joinAssignment } from "./t3.js";
 import { allowed, page } from "./tools/schema.js";
 import type { Actor } from "./types.js";
 
+const { version } = createRequire(import.meta.url)("../package.json") as { version: string };
 const uri = "swarm://board";
 function result(value: object) {
   return {
@@ -26,7 +28,7 @@ export function serverFor(s: Swarm, actor?: Actor, sandbox: SandboxOptions = { b
   };
   const me = actor ? s.snapshot(identity()).members.find((m) => m.id === actor.id)! : undefined;
   const mcp = new McpServer(
-    { name: "slash-swarm", version: "0.1.0" },
+    { name: "slash-swarm", version },
     {
       capabilities: { resources: { subscribe: true } },
       instructions: me

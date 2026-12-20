@@ -1,7 +1,7 @@
 {
   "name": "slash-swarm",
-  "version": "0.1.0",
-  "description": "A local, MCP-native squad harness with a live terminal board",
+  "version": "0.1.0-research-preview.1",
+  "description": "Coordinate coding agents in T3 Code with MCP, a shared task board and a live terminal. Research preview.",
   "type": "module",
   "bin": {
     "swarm": "dist/cli.js",
@@ -11,14 +11,16 @@
     "dist",
     "agents",
     "skills",
-    "docs",
+    "docs/*.md",
     "CLAUDE.md",
     ".claude/commands/swarm.md",
     "assets",
     "viewer",
     "t3.json",
     "src",
-    "scripts/smoke-codex.mjs"
+    "scripts/smoke-codex.mjs",
+    "README.en.md",
+    "docs/terminal.png"
   ],
   "engines": {
     "node": ">=24.14.0"
@@ -51,5 +53,21 @@
     "@xterm/headless": "^6.0.0",
     "typescript": "^6.0.3",
     "vitest": "^4.1.12"
-  }
+  },
+  "license": "MIT",
+  "author": "Mateus Tozoni",
+  "homepage": "https://mateustozoni.github.io/slash-swarm/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mateustozoni/slash-swarm.git"
+  },
+  "bugs": {
+    "url": "https://github.com/mateustozoni/slash-swarm/issues"
+  },
+  "keywords": [
+    "t3-code",
+    "mcp",
+    "multi-agent",
+    "research-preview"
+  ]
 }

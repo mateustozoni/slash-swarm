@@ -1,17 +1,17 @@
-# Evidências de validação · 0.1.0
+# Evidências de validação · 0.1.0 Research Preview 1
 
 As [jornadas](journeys.md) vieram dos requisitos do usuário, incluindo as adições de TUI, Docker e delegação nativa no T3. Não houve plano externo. As referências abaixo apontam para os checkpoints locais de testes e implementação na mesma branch.
 
 ## Execuções
 
-`npm run check` aprovou a tipagem, o Biome, o build e os 62 testes em 14 arquivos, sem exclusões. Cobertura V8 sobre `src/**/*.ts` com mínimo de 80% em cada categoria.
+`npm run check` aprovou a tipagem, o Biome, o build e os 66 testes em 15 arquivos, sem exclusões. Cobertura V8 sobre `src/**/*.ts` com mínimo de 80% em cada categoria.
 
 | Medida       | Cobertura |       Contagem |
 | ------------ | --------: | -------------: |
-| Linhas       |    93,81% | 1.533 de 1.634 |
+| Linhas       |    93,82% | 1.534 de 1.635 |
 | Ramificações |    86,87% | 1.390 de 1.600 |
 | Funções      |    91,88% |     317 de 345 |
-| Instruções   |    91,94% | 1.734 de 1.886 |
+| Instruções   |    91,94% | 1.735 de 1.887 |
 
 A cobertura numérica mede o TypeScript do harness. O JavaScript do navegador, os scripts de verificação e os processos externos tiveram verificações funcionais separadas.
 
@@ -33,6 +33,10 @@ Cada linha registra o sinal de falha antes da alteração e a garantia verificad
 | `t3.test.ts` · integração e E2E                                    | Integração nativa ausente, referência reutilizada e caminho fixo da TUI                                    | Escolha de modelo, associação única, coordenação local, recuperação, metadados de execução e lançadores independentes                                                                                                 | `9d666b3`, `63b8ee2`, `3b39bfc` → `81c1b3e`, `276c773`, `92131a3` |
 | `web.test.ts` · HTTP e xterm                                       | Visualizador ausente. Texto cortado e resíduo de tela após mudança para celular                            | Somente loopback, autenticação por sessão, rejeição de comandos de escrita, leitura de mensagens longas e troca de resolução                                                                                          | `386d13c`, `c82fcf6` → `42ebd8f`, `ea2b272`                       |
 | `invariants.test.ts`, `sandbox.test.ts` · recuperação              | Revisão posterior mantinha o objetivo encerrado, 100% voltava a zero e reserva interrompida nunca expirava | Reabre síntese, recusa progresso contraditório e libera a vaga após cinco minutos com remoção física registrada como incerta                                                                                          | `99d9908` → `3a719a9`                                             |
+
+### Publicação
+
+Os quatro testes de `publication.test.ts` falharam inicialmente no checkpoint `d4392cf`. As verificações agora cobrem os metadados de distribuição, a licença, a versão reportada no MCP, os dois guias iniciais e os caminhos relativos da página pública. A versão de prévia foi instalada em um prefixo npm vazio. A demonstração completou quatro tarefas e duas revisões, uma reprovada e a seguinte aprovada.
 
 ## Verificações no ambiente real
 

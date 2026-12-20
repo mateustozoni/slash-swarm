@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="pt-BR" data-type="software" data-radius="sharp" data-buttons="arrow" data-motion="full" data-ground="sage">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="page-type" content="software">
+  <meta name="site-kind" content="software">
+  <title>Slash Swarm — Equipes de agentes no T3 Code</title>
+  <meta name="description" content="Distribua tarefas entre agentes de programação, acompanhe a conversa pelo terminal e peça uma revisão independente no T3 Code.">
+  <meta name="theme-color" content="#f6f8f5">
+  <link rel="canonical" href="https://mateustozoni.github.io/slash-swarm/">
+  <link rel="alternate" hreflang="pt-BR" href="https://mateustozoni.github.io/slash-swarm/">
+  <link rel="alternate" hreflang="en" href="https://mateustozoni.github.io/slash-swarm/?lang=en">
+  <meta property="og:title" content="Slash Swarm · Research Preview">
+  <meta property="og:type" content="website">
+  <meta property="og:description" content="Coordene agentes de programação na sua conversa do T3 Code. Experimente a demo local sem gastar créditos.">
+  <meta property="og:url" content="https://mateustozoni.github.io/slash-swarm/">
+  <meta property="og:image" content="https://mateustozoni.github.io/slash-swarm/share.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="preload" as="font" type="font/woff2" href="assets/fonts/host-grotesk.woff2" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="assets/fonts/jetbrains-mono.woff2" crossorigin>
+  <link rel="stylesheet" href="assets/system.css">
+  <link rel="stylesheet" href="assets/ui/cards.css">
+  <link rel="stylesheet" href="assets/motion/motion.css">
+  <link rel="stylesheet" href="assets/layout/layout.css">
+  <link rel="stylesheet" href="page.css">
+  <script>document.documentElement.classList.add("m-enter","mo-js");setTimeout(()=>document.documentElement.classList.add("m-enter-done"),700);setTimeout(()=>document.documentElement.classList.add("mo-safe"),2500)</script>
+</head>
+<body>
+  <!-- Developer tool. Brand green, Host Grotesk + JetBrains Mono, centred app-frame, nav-centre, sharp arrow, sage gradient-mesh, line-carries-colour, dark band, close-word, footer-dark. -->
+  <header class="nav nav--centre">
+    <div class="wrap nav__bar">
+      <a href="#top" class="skip-link" data-en="Skip to content">Ir ao conteúdo</a>
+      <a class="nav__logo" href="#top"><img src="mark.svg" alt="" width="32" height="32">Slash Swarm</a>
+      <nav class="nav__links" aria-label="Menu">
+        <div class="nav__item"><a class="nav__link" href="#demo">Demo</a></div>
+        <div class="nav__item"><a class="nav__link" href="#instalar" data-en="Setup">Instalação</a></div>
+        <div class="nav__item"><a class="nav__link" href="#duvidas" data-en="FAQ">Dúvidas</a></div>
+        <div class="nav__item"><a class="nav__link" href="https://github.com/mateustozoni/slash-swarm/blob/main/docs/guide.md" data-en="Guide">Guia</a></div>
+      </nav>
+      <div class="nav__actions">
+        <a class="nav__link language" data-language href="https://mateustozoni.github.io/slash-swarm/?lang=en" hreflang="en" lang="en" aria-label="English">EN</a>
+        <a class="btn btn--primary" href="https://github.com/mateustozoni/slash-swarm"><span data-en="View on GitHub">Ver no GitHub</span><svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+      </div>
+      <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+    </div>
+  </header>
+  <main id="top">
+    <section class="hero hero--centred" data-enter aria-labelledby="intro">
+      <div class="wrap"><div class="hero-text">
+        <div class="hero__c">
+          <a class="pill preview" href="https://github.com/mateustozoni/slash-swarm/releases/tag/v0.1.0-research-preview.1"><span class="pulse"></span>Research Preview <span class="vnum">v0.1.0</span> ↗</a>
+          <h1 id="intro" data-en="Coding agents for T3 Code">Equipes de agentes no T3 Code</h1>
+          <p class="hero__lead" data-en="Type /swarm to split a coding task across agents. Follow their messages in the terminal and ask a fresh critic to test the fix.">Digite /swarm para dividir uma tarefa entre agentes. Acompanhe o trabalho pelo terminal e peça a um novo agente que teste a correção.</p>
+          <div class="btn-row">
+            <a class="btn btn--primary" href="https://github.com/mateustozoni/slash-swarm"><span data-en="View on GitHub">Ver no GitHub</span><svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+            <a class="btn btn--secondary" href="#demo"><svg aria-hidden="true" viewBox="0 0 20 20" width="17" height="17"><path d="m5 3 11 7-11 7z" fill="currentColor"/></svg><span data-en="See the demo">Ver a demo</span></a>
+          </div>
+        </div>
+        <div class="hero__window" data-fx="gradient-mesh" data-fx-seed="31" data-fx-params='{"speed":0.035,"lines":8,"tint":0.9,"warp":0.44}'>
+          <div class="ly-piece app-frame shell" lang="en" role="img" aria-label="Slash Swarm checkout demo. Two tasks complete, the fix under independent review.">
+            <div class="titlebar"><i></i><i></i><i></i><span>swarm demo</span><span class="desktop">checkout</span></div>
+            <div class="terminal">
+              <div class="term-top"><strong>/swarm</strong><span>Offline · Checkout</span><span class="green">● 1 running</span></div>
+              <div class="objective"><span>Goal</span> Recover checkout after a declined card</div>
+              <div class="track"><i></i><b>98%</b><span>2/3 done</span><span class="desktop">00:02</span></div>
+              <div class="panes">
+                <div class="pane roster"><span>1 Workers</span>
+                  <div>coordinator <small>idle</small></div>
+                  <div class="blue">critic-2 <small>● #4</small></div>
+                  <div>flow-designer <small>idle</small></div>
+                  <div>test-builder <small>idle</small></div>
+                  <div>river <small>idle</small></div>
+                </div>
+                <div class="pane tasks"><span>2 Task board</span>
+                  <div class="current"><small>#4</small> Implement retry and verify <b>95%</b></div>
+                  <div class="current">◇ Review <small>river</small></div>
+                  <div><small>#2</small> Map the retry flow <b>100%</b></div>
+                  <div class="green">✓ Done <small>flow-designer</small></div>
+                  <div><small>#3</small> Cover declined payments <b>100%</b></div>
+                  <div class="green">✓ Done <small>test-builder</small></div>
+
+                </div>
+                <div class="pane feed"><span>3 Messages #squad</span>
+                  <div><b class="blue">critic-1</b> Two fast taps create two attempts.</div>
+                  <div><b class="blue">river</b> Added a guard while the request is pending. Ready for a fresh critic.</div>
+                </div>
+                <div class="pane events"><span>4 Activity</span>
+                  <div><b>review requested</b> #4 · river</div>
+                  <div class="green">run started <small>critic-2</small></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div></div>
+    </section>
+    <section id="demo" class="section" aria-labelledby="demo-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="demo-title" data-en="A checkout fix in four steps">Uma correção em quatro etapas</h2>
+          <p data-en="Select a step in the demo to follow the team’s work.">Selecione uma etapa da demo para acompanhar o trabalho da equipe.</p>
+        </div>
+        <div class="walkthrough grid">
+          <fieldset class="steps-list span-5" aria-label="Demo">
+            <button class="step" type="button" data-step="0" aria-pressed="true"><span>01</span><span data-en="Split the work">Dividir o trabalho</span><span aria-hidden="true">↗</span></button>
+            <button class="step" type="button" data-step="1" aria-pressed="false"><span>02</span><span data-en="Ask for help">Pedir ajuda</span><span aria-hidden="true">↗</span></button>
+            <button class="step" type="button" data-step="2" aria-pressed="false"><span>03</span><span data-en="Reproduce the bug">Reproduzir o erro</span><span aria-hidden="true">↗</span></button>
+            <button class="step" type="button" data-step="3" aria-pressed="false"><span>04</span><span data-en="Verify the fix">Validar a correção</span><span aria-hidden="true">↗</span></button>
+            <a class="link shot" href="terminal.png" data-en="See the full terminal">Ver o terminal completo</a>
+          </fieldset>
+          <div class="story span-6 start-7" aria-live="polite" aria-atomic="true">
+            <div class="story-line"><span>#squad</span><span id="stage">01 / 04</span></div>
+            <div class="entry"><div><i></i><b id="sender-a">coordinator</b></div><p id="message-a" data-en="Keep the cart intact after a decline. The flow and tests can start together.">Preservem o carrinho se o cartão falhar. Fluxo e testes podem começar juntos.</p></div>
+            <div class="entry"><div><i></i><b id="sender-b">flow-designer</b></div><p id="message-b" data-en="Return to the payment step. Keep the cart and the shipping address.">Volte ao pagamento com os itens e o endereço de entrega intactos.</p></div>
+            <div class="outcome"><span id="signal">task.created</span><span id="outcome" data-en="Two tasks in parallel">Duas tarefas em paralelo</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section id="instalar" class="section ground-inverse" data-moment="line-carries-colour" aria-labelledby="install-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="install-title" data-en="Run the local demo">Demonstração local</h2>
+          <p data-en="You need Node.js 24.14 or later and npm. The demo runs real MCP processes with scripted decisions. It uses no model credits.">Com Node.js 24.14+ e npm, rode processos MCP reais com decisões roteirizadas, sem gastar créditos de modelos.</p>
+        </div>
+        <div class="command-surface">
+          <div class="codebar"><span><span data-en="Install the preview">Instalar a prévia</span></span><button type="button" class="copy" data-copy="install">Copiar</button></div>
+          <pre><code id="install">npm install -g https://github.com/mateustozoni/slash-swarm/releases/download/v0.1.0-research-preview.1/slash-swarm-0.1.0-research-preview.1.tgz</code></pre>
+          <div class="codebar"><span><span data-en="Start the demo">Rodar a demo</span></span><button type="button" class="copy" data-copy="run">Copiar</button></div>
+          <pre><code id="run">swarm demo</code></pre>
+        </div>
+        <p class="next-step" data-en="Ready to use your own project? Link the Codex skill and open a new conversation in T3 Code.">Para usar seu projeto, vincule a skill ao Codex e abra uma conversa nova no T3 Code.</p>
+        <a class="link guide" href="https://github.com/mateustozoni/slash-swarm#use-no-t3-code-com-codex" data-en="Read the setup guide">Ver o guia de instalação</a>
+      </div>
+    </section>
+    <section class="section" id="duvidas" aria-labelledby="faq-title">
+      <div class="wrap">
+        <h2 id="faq-title" data-en="Before your first run">Antes de começar</h2>
+        <dl class="answers">
+          <div><dt data-en="Which agents join a squad?">Quem faz parte da equipe?</dt><dd data-en="The coordinator picks models, the flow designer maps the change, and the test builder checks it. Add specialists or ask a fresh critic for a verdict on one revision.">O coordenador escolhe os modelos. Um agente desenha o fluxo e outro cria testes. Você pode chamar especialistas ou um crítico independente.</dd></div>
+          <div><dt data-en="Where do messages go?">Onde ficam as conversas?</dt><dd data-en="Each project keeps a local SQLite database. MCP limits DMs and group messages to members. Anyone with direct access to the database can read it.">Cada projeto tem um banco SQLite local. O MCP restringe as DMs e os grupos aos participantes. Quem acessa o banco diretamente pode ler o conteúdo.</dd></div>
+          <div><dt data-en="What does a run cost?">Quanto custa uma execução?</dt><dd data-en="Live runs use your provider account. Each task logs time and any reported tokens or cost. Missing values stay unknown.">Agentes reais usam sua conta no provedor. Cada tarefa registra o tempo e, quando informados, os tokens e o custo.</dd></div>
+          <div><dt data-en="What does Docker isolate?">O que o Docker isola?</dt><dd data-en="Only scripts requested through sandbox_exec. Containers were tested locally. The Docker microVM path still needs a live verification after sbx login.">O Docker isola os scripts enviados pelo agente. Testamos os contêineres. A microVM ainda precisa de validação.</dd></div>
+        </dl>
+      </div>
+    </section>
+  </main>
+  <footer class="footer closing footer--dark ground-inverse">
+    <div class="wrap">
+      <div class="closing__cta close--word">
+        <div class="section-head--split">
+          <div><h2 data-en="Research Preview">Research Preview</h2><p class="t-lead" data-en="Try a small change in a test project. Share the steps if you find a bug.">Experimente em um projeto de teste. Se encontrar uma falha, conte como reproduzi-la.</p></div>
+          <a class="btn btn--primary" href="https://github.com/mateustozoni/slash-swarm"><span data-en="View on GitHub">Ver no GitHub</span><svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+        </div>
+        <p class="close__word" aria-hidden="true">/swarm</p>
+      </div>
+      <div class="closing__links">
+        <div class="grid">
+          <div class="span-6 footer__identity"><a class="nav__logo" href="#top"><img src="mark.svg" width="32" height="32" alt="">Slash Swarm</a><p>© 2026 Mateus Tozoni</p></div>
+          <div class="footer__col span-3"><h3 data-en="Project">Projeto</h3><a href="https://github.com/mateustozoni/slash-swarm/releases" data-en="Releases">Versões</a><a href="https://github.com/mateustozoni/slash-swarm/issues" data-en="Report a bug">Relatar falha</a><a href="https://github.com/mateustozoni/slash-swarm/blob/main/LICENSE" data-en="MIT license">Licença MIT</a></div>
+          <div class="footer__col span-3"><h3 data-en="Documentation">Documentação</h3><a href="https://github.com/mateustozoni/slash-swarm/blob/main/docs/mcp.md" data-en="MCP reference">Ferramentas MCP</a><a href="https://github.com/mateustozoni/slash-swarm/blob/main/docs/verification.md" data-en="Test report">Validação</a><a href="https://github.com/mateustozoni/slash-swarm/blob/main/THIRD_PARTY.md" data-en="Credits">Créditos</a></div>
+        </div>
+      </div>
+    </div>
+  </footer>
+  <script src="page.js"></script>
+  <script type="module" src="assets/system.js"></script>
+  <script type="module" src="assets/motion/motion.js"></script>
+  <script type="module" src="assets/layout/layout.js"></script>
+</body>
+</html>
